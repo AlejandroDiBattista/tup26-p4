@@ -31,7 +31,7 @@ Legajo  Nombre y Apellido                         Teléfono        GitHub       
 62523   Ledesma, Cristian Germán                  (381)339-2464   cristian767-bit            25             10.0  🟡🟢🟢
 55656   Lombardo Ríos, Benjamín                   (381)597-1973   LomBenja726                30              9.0  🟢🟢🟢
 63448   López Avila, Eduardo Benjamín             (381)575-3666   benlopez00                 25             10.0  🟢🟢🟢
-63408   Medina Oliva, Hernán Matías               (381)580-4566   HernanDev11                25             10.0  🔴🟢🟢
+63408   Medina Oliva, Hernán Matías               (381)580-4566   HernanDev11                25             10.0  🟢🟢🟢
 61124   Medina Rodríguez, José Agustín            (381)530-3077   agustinmed13               26              8.0  🟡🟢🟢
 54273   Menéndez, Valentín José                   (381)219-9034   valenomg21                 23              8.0  🟡🟢🟢
 63284   Molina Basso, Matías Francisco            (381)302-5613   matiasmol21                23              9.0  🟢🟢🟢
