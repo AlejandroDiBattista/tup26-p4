@@ -2,8 +2,12 @@
 // Static-import registry of every action file. Bundlers (Nitro, Rolldown)
 // see these imports and include the action modules in the server bundle.
 // The agent-chat plugin normalizes each module into an ActionEntry shape.
+import * as a_bajar_tp from "../actions/bajar-tp";
+import * as a_cargar_codigos_aprobacion from "../actions/cargar-codigos-aprobacion";
 import * as a_comprobar_tp1 from "../actions/comprobar-tp1";
 import * as a_comprobar_tp2 from "../actions/comprobar-tp2";
+import * as a_comprobar_tp3 from "../actions/comprobar-tp3";
+import * as a_comprobar_tp4 from "../actions/comprobar-tp4";
 import * as a_course_grid from "../actions/course-grid";
 import * as a_course_summary from "../actions/course-summary";
 import * as a_create_assessment from "../actions/create-assessment";
@@ -18,6 +22,7 @@ import * as a_exportar_alumnos_vcard from "../actions/exportar-alumnos-vcard";
 import * as a_genera_carpetas_alumnos from "../actions/genera-carpetas-alumnos";
 import * as a_generate_classes from "../actions/generate-classes";
 import * as a_hello from "../actions/hello";
+import * as a_leer_whatsapp from "../actions/leer-whatsapp";
 import * as a_list_assessments from "../actions/list-assessments";
 import * as a_list_classes from "../actions/list-classes";
 import * as a_list_courses from "../actions/list-courses";
@@ -64,8 +69,12 @@ import * as a_set_review_status from "@agent-native/core/review/actions/set-revi
 import * as a_send_review_thread_to_agent from "@agent-native/core/review/actions/send-review-thread-to-agent";
 
 const modules: Record<string, unknown> = {
+  "bajar-tp": a_bajar_tp,
+  "cargar-codigos-aprobacion": a_cargar_codigos_aprobacion,
   "comprobar-tp1": a_comprobar_tp1,
   "comprobar-tp2": a_comprobar_tp2,
+  "comprobar-tp3": a_comprobar_tp3,
+  "comprobar-tp4": a_comprobar_tp4,
   "course-grid": a_course_grid,
   "course-summary": a_course_summary,
   "create-assessment": a_create_assessment,
@@ -80,6 +89,7 @@ const modules: Record<string, unknown> = {
   "genera-carpetas-alumnos": a_genera_carpetas_alumnos,
   "generate-classes": a_generate_classes,
   "hello": a_hello,
+  "leer-whatsapp": a_leer_whatsapp,
   "list-assessments": a_list_assessments,
   "list-classes": a_list_classes,
   "list-courses": a_list_courses,

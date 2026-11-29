@@ -13,8 +13,12 @@ type ActionEntry<T> = T extends { default: { run: (...args: infer A) => infer R 
 
 declare global {
   interface AgentNativeActionRegistry {
+    "bajar-tp": ActionEntry<typeof import("../actions/bajar-tp")>;
+    "cargar-codigos-aprobacion": ActionEntry<typeof import("../actions/cargar-codigos-aprobacion")>;
     "comprobar-tp1": ActionEntry<typeof import("../actions/comprobar-tp1")>;
     "comprobar-tp2": ActionEntry<typeof import("../actions/comprobar-tp2")>;
+    "comprobar-tp3": ActionEntry<typeof import("../actions/comprobar-tp3")>;
+    "comprobar-tp4": ActionEntry<typeof import("../actions/comprobar-tp4")>;
     "course-grid": ActionEntry<typeof import("../actions/course-grid")>;
     "course-summary": ActionEntry<typeof import("../actions/course-summary")>;
     "create-assessment": ActionEntry<typeof import("../actions/create-assessment")>;
@@ -29,6 +33,7 @@ declare global {
     "genera-carpetas-alumnos": ActionEntry<typeof import("../actions/genera-carpetas-alumnos")>;
     "generate-classes": ActionEntry<typeof import("../actions/generate-classes")>;
     "hello": ActionEntry<typeof import("../actions/hello")>;
+    "leer-whatsapp": ActionEntry<typeof import("../actions/leer-whatsapp")>;
     "list-assessments": ActionEntry<typeof import("../actions/list-assessments")>;
     "list-classes": ActionEntry<typeof import("../actions/list-classes")>;
     "list-courses": ActionEntry<typeof import("../actions/list-courses")>;

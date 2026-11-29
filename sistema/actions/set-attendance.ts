@@ -2,18 +2,20 @@ import { defineAction } from "@agent-native/core/action";
 import { z } from "zod";
 
 import { requireUserEmail, setAttendance } from "../server/agenda/store.js";
+import { ATTENDANCE_STATUSES } from "../shared/attendance.js";
 
 export default defineAction({
   description:
-    "Registrar asistencia como presente, ausente o justificada. Acepta varios alumnos de una sola vez.",
+    "Registrar asistencia como presente, tarde, ausente o justificada. Tarde corresponde a llegar desde 20 minutos después del inicio y cuenta como media asistencia. Acepta varios alumnos de una sola vez.",
   schema: z.object({
     classId: z.string().min(1).describe("Id de la clase, según list-classes"),
+    onlyUnmarked: z.boolean().optional().describe("Conservar cualquier asistencia ya registrada"),
     entries: z
       .array(
         z.object({
           legajo: z.string().min(1).describe("Legajo del alumno"),
           status: z
-            .enum(["presente", "ausente", "justificada"])
+            .enum(ATTENDANCE_STATUSES)
             .nullable()
             .optional()
             .describe("null deja la asistencia sin registrar"),
@@ -31,6 +33,7 @@ export default defineAction({
     return setAttendance(ownerEmail, {
       sessionId: args.classId,
       entries: args.entries,
+      onlyUnmarked: args.onlyUnmarked,
     });
   },
 });

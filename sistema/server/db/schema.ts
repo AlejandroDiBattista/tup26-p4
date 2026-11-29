@@ -89,6 +89,7 @@ export const students = table(
     nombre: text("nombre").notNull(),
     telefono: text("telefono"),
     github: text("github"),
+    grupo: integer("grupo"),
     esColaborador: integer("es_colaborador", { mode: "boolean" }).notNull().default(false),
     ownerEmail: text("owner_email").notNull(),
     createdAt: text("created_at").notNull().default(now()),
@@ -268,12 +269,7 @@ export const WORK_STATUSES = [
 ] as const;
 export type WorkStatus = (typeof WORK_STATUSES)[number];
 
-export const ATTENDANCE_STATUSES = [
-  "presente",
-  "ausente",
-  "justificada",
-] as const;
-export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
+export { ATTENDANCE_STATUSES, type AttendanceStatus } from "../../shared/attendance.js";
 
 export const CLASS_STATUSES = [
   "programada",

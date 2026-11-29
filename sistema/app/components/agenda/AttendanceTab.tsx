@@ -5,6 +5,7 @@ import {
   IconCircleDashed,
   IconClock,
   IconMapPin,
+  IconSearch,
   IconSettings,
   IconX,
 } from "@tabler/icons-react";
@@ -17,11 +18,19 @@ import {
   AttendanceStatusControl,
   type AttendanceStatus,
 } from "@/components/agenda/AttendanceStatusControl";
+import { WhatsAppTextImport } from "./WhatsAppTextImport";
 import { StudentIdentity } from "@/components/agenda/StudentIdentity";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import {
+  prepareAttendanceImport,
+  recentAttendanceText,
+  todayInArgentina,
+} from "@shared/attendance";
+
+export { parseAttendanceLegajos } from "@shared/attendance";
 
 type AttendanceFilter = AttendanceStatus | "todos";
 type ClassStatus = "programada" | "cancelada" | "a_confirmar";
@@ -64,23 +73,16 @@ interface AttendanceGrid {
 const selectClass =
   "h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+function normalizeStudentSearch(value: string) {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("es-AR", {
     weekday: "long",
     day: "numeric",
     month: "long",
   }).format(new Date(`${value}T12:00:00`));
-}
-
-function todayInArgentina() {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Argentina/Buenos_Aires",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}`;
 }
 
 function initialDate(sessions: ClassSession[]) {
@@ -95,73 +97,20 @@ function initialDate(sessions: ClassSession[]) {
 
 const ALL_COURSES = "todas";
 
-const attendanceDatePattern = /\[(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:,|\s)/;
-
-function parseAttendanceDate(text: string) {
-  const match = text.match(attendanceDatePattern);
-  if (!match) return null;
-
-  const day = Number(match[1]);
-  const month = Number(match[2]);
-  const year = Number(match[3]) + (match[3].length === 2 ? 2000 : 0);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  ) {
-    return null;
-  }
-
-  return `${year.toString().padStart(4, "0")}-${month.toString().padStart(2, "0")}-${day
-    .toString()
-    .padStart(2, "0")}`;
-}
-
-export function parseAttendanceLegajos(text: string, fallbackDate = "") {
-  const valid = new Set<string>();
-  const invalid = new Set<string>();
-  const dates = new Set<string>();
-  const entries = new Map<string, { legajo: string; date: string }>();
-  const textDate = parseAttendanceDate(text);
-
-  for (const line of text.split(/\r?\n/)) {
-    const lineDate = parseAttendanceDate(line);
-    const date = lineDate ?? textDate ?? fallbackDate;
-    if (lineDate) dates.add(lineDate);
-
-    for (const token of line.match(/\b\d{5}\b/g) ?? []) {
-      const value = Number(token);
-      if (value < 50000 || value > 65000) {
-        invalid.add(token);
-        continue;
-      }
-
-      valid.add(token);
-      if (date) entries.set(`${date}:${token}`, { legajo: token, date });
-    }
-  }
-
-  return {
-    valid: Array.from(valid),
-    invalid: Array.from(invalid),
-    dates: Array.from(dates),
-    entries: Array.from(entries.values()),
-  };
-}
-
 export function AttendanceTab() {
   const t = useT();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedCourseId = searchParams.get("curso") ?? ALL_COURSES;
   const requestedDate = searchParams.get("fecha") ?? "";
   const legacySessionId = searchParams.get("clase") ?? "";
+  const [studentQuery, setStudentQuery] = useState("");
   const [attendanceFilter, setAttendanceFilter] = useState<AttendanceFilter>("todos");
   const [editingClass, setEditingClass] = useState(false);
   const [classStatus, setClassStatus] = useState<ClassStatus>("programada");
   const [reason, setReason] = useState<CancellationReason>("feriado");
   const [note, setNote] = useState("");
   const [bulkAttendanceOpen, setBulkAttendanceOpen] = useState(false);
+  const [importingWhatsapp, setImportingWhatsapp] = useState(false);
   const [bulkAttendanceText, setBulkAttendanceText] = useState("");
   const [loadingBulkAttendance, setLoadingBulkAttendance] = useState(false);
 
@@ -183,14 +132,13 @@ export function AttendanceTab() {
     selectedCourseId === ALL_COURSES
       ? sessions
       : sessions.filter((session) => session.courseId === selectedCourseId);
-  const availableSessions = sessionsForCourse.filter((session) => session.date <= today);
-  const allAvailableSessions = sessions.filter((session) => session.date <= today);
+  const availableSessions = sessionsForCourse;
+  const allAvailableSessions = sessions;
   const selectedDate =
     requestedDate || sessions.find((session) => session.id === legacySessionId)?.date || "";
   const selectedSessions = sessions.filter(
     (session) =>
       session.date === selectedDate &&
-      session.date <= today &&
       (selectedCourseId === ALL_COURSES || session.courseId === selectedCourseId),
   );
   const selectedSession = selectedSessions.length === 1 ? selectedSessions[0] : null;
@@ -201,12 +149,21 @@ export function AttendanceTab() {
     const session = selectedSessions.find((item) => item.courseId === row.course.id);
     return session?.status === "programada";
   });
+  const visibleRows = useMemo(() => {
+    const terms = normalizeStudentSearch(studentQuery)
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean);
+    return attendanceRows.filter((row) => {
+      const student = normalizeStudentSearch(`${row.legajo} ${row.apellido} ${row.nombre}`);
+      return terms.every((term) => student.includes(term));
+    });
+  }, [attendanceRows, studentQuery]);
   const dateOptions = Array.from(new Set(allAvailableSessions.map((session) => session.date)));
   const selectedCourse = courses.find((course) => course.id === selectedCourseId) ?? null;
 
   useEffect(() => {
     const legacySession = sessions.find((session) => session.id === legacySessionId);
-    const legacyDate = legacySession && legacySession.date <= today ? legacySession.date : "";
+    const legacyDate = legacySession?.date ?? "";
     const nextDate =
       requestedDate && allAvailableSessions.some((session) => session.date === requestedDate)
         ? requestedDate
@@ -263,11 +220,11 @@ export function AttendanceTab() {
   }, [selectedSession]);
 
   const markedCount = useMemo(() => {
-    return attendanceRows.filter((row) => {
+    return visibleRows.filter((row) => {
       const session = selectedSessions.find((item) => item.courseId === row.course.id);
       return row.cells.some((cell) => cell.sessionId === session?.id && cell.status !== null);
     }).length;
-  }, [attendanceRows, selectedSessions]);
+  }, [visibleRows, selectedSessions]);
 
   function statusFor(row: AttendanceRow) {
     const session = selectedSessions.find((item) => item.courseId === row.course.id);
@@ -277,71 +234,34 @@ export function AttendanceTab() {
   const attendanceSummary = useMemo(() => {
     const counts: Record<AttendanceStatus, number> = {
       presente: 0,
+      tarde: 0,
       ausente: 0,
       justificada: 0,
     };
-    for (const row of attendanceRows) {
+    for (const row of visibleRows) {
       const status = statusFor(row);
       if (status) counts[status] += 1;
     }
     return counts;
-  }, [attendanceRows, selectedSessions]);
+  }, [visibleRows, selectedSessions]);
 
-  const parsedAttendance = useMemo(
-    () => parseAttendanceLegajos(bulkAttendanceText, selectedDate),
-    [bulkAttendanceText, selectedDate],
+  const bulkAttendanceGroups = useMemo(
+    () => prepareAttendanceImport(bulkAttendanceText, displayedRows, sessions, today),
+    [bulkAttendanceText, displayedRows, sessions, today],
   );
-
-  const bulkAttendanceGroups = useMemo(() => {
-    const rowsByLegajo = new Map(displayedRows.map((row) => [row.legajo, row]));
-    const groups = new Map<
-      string,
-      { classId: string; entries: Array<{ legajo: string; status: "presente" }> }
-    >();
-
-    for (const entry of parsedAttendance.entries) {
-      const row = rowsByLegajo.get(entry.legajo);
-      const session = row
-        ? sessions.find(
-            (item) =>
-              item.date === entry.date &&
-              item.date <= today &&
-              item.status === "programada" &&
-              item.courseId === row.course.id,
-          )
-        : null;
-      if (!row || !session) continue;
-
-      const group = groups.get(session.id) ?? { classId: session.id, entries: [] };
-      group.entries.push({ legajo: entry.legajo, status: "presente" });
-      groups.set(session.id, group);
-    }
-
-    return Array.from(groups.values());
-  }, [displayedRows, parsedAttendance.entries, sessions, today]);
 
   const bulkAttendanceImportableCount = bulkAttendanceGroups.reduce(
     (total, group) => total + group.entries.length,
     0,
   );
-  const bulkAttendanceUnknownCount = Math.max(
-    parsedAttendance.entries.length - bulkAttendanceImportableCount,
-    0,
-  );
-
   const filteredRows = useMemo(() => {
-    if (attendanceFilter === "todos") return attendanceRows;
-    return attendanceRows.filter((row) => statusFor(row) === attendanceFilter);
-  }, [attendanceFilter, attendanceRows, selectedSessions]);
+    if (attendanceFilter === "todos") return visibleRows;
+    return visibleRows.filter((row) => statusFor(row) === attendanceFilter);
+  }, [attendanceFilter, visibleRows, selectedSessions]);
 
   useEffect(() => {
     setAttendanceFilter("todos");
   }, [selectedDate]);
-
-  useEffect(() => {
-    setBulkAttendanceOpen(false);
-    setBulkAttendanceText("");
-  }, [selectedCourseId, selectedDate]);
 
   function mark(legajo: string, status: AttendanceStatus | null) {
     const row = rows.find((item) => item.legajo === legajo);
@@ -355,19 +275,29 @@ export function AttendanceTab() {
 
   async function loadBulkAttendance(event: React.FormEvent) {
     event.preventDefault();
-    if (bulkAttendanceGroups.length === 0) {
+    if (importingWhatsapp || loadingBulkAttendance) return;
+    // Recalcular el límite al guardar, por si el formulario quedó abierto de un día a otro.
+    const groups = prepareAttendanceImport(bulkAttendanceText, displayedRows, sessions);
+    if (groups.length === 0) {
       toast.error(t("agenda.attendanceNothingDetected"));
       return;
     }
 
     setLoadingBulkAttendance(true);
     try {
-      for (const group of bulkAttendanceGroups) {
-        await setAttendance.mutateAsync({ classId: group.classId, entries: group.entries });
+      let savedCount = 0;
+      for (const group of groups) {
+        const result = (await setAttendance.mutateAsync({
+          classId: group.classId,
+          entries: group.entries,
+          onlyUnmarked: true,
+        })) as { updated: unknown[] };
+        savedCount += result.updated.length;
       }
-      toast.success(t("agenda.attendanceLoaded", { count: bulkAttendanceImportableCount }));
+      toast.success(t("agenda.attendanceLoaded", { count: savedCount }));
       setBulkAttendanceOpen(false);
       setBulkAttendanceText("");
+      selectDate(groups[groups.length - 1].date);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     } finally {
@@ -417,7 +347,24 @@ export function AttendanceTab() {
 
   return (
     <section aria-labelledby="attendance-roster-title">
-      <div className="mb-5 grid gap-4 border-y border-border bg-muted/25 py-4 lg:grid-cols-[minmax(14rem,1fr)_minmax(14rem,1fr)_auto] lg:items-end">
+      <div className="mb-5 grid gap-4 border-y border-border bg-muted/25 py-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_auto] lg:items-end">
+        <div className="grid min-w-0 gap-1.5">
+          <Label htmlFor="attendance-student-search">{t("agenda.searchStudents")}</Label>
+          <div className="relative">
+            <IconSearch
+              aria-hidden="true"
+              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              id="attendance-student-search"
+              type="search"
+              value={studentQuery}
+              onChange={(event) => setStudentQuery(event.target.value)}
+              placeholder={t("agenda.searchWorkStudentsPlaceholder")}
+              className="h-9 ps-9"
+            />
+          </div>
+        </div>
         <div className="grid gap-1.5">
           <Label htmlFor="attendance-course">{t("agenda.course")}</Label>
           <select
@@ -455,7 +402,7 @@ export function AttendanceTab() {
           </select>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {attendanceRows.length > 0 ? (
+          {displayedRows.length > 0 ? (
             <Button
               type="button"
               variant="outline"
@@ -479,78 +426,82 @@ export function AttendanceTab() {
         </div>
       </div>
 
+      {bulkAttendanceOpen ? (
+        <form
+          onSubmit={loadBulkAttendance}
+          className="mb-6 grid gap-4 border-y border-border bg-muted/25 py-4"
+        >
+          <div className="grid gap-1.5">
+            <Label htmlFor="bulk-attendance-text">{t("agenda.loadAttendance")}</Label>
+            <div className="flex items-start gap-2">
+              <textarea
+                id="bulk-attendance-text"
+                disabled={importingWhatsapp || loadingBulkAttendance}
+                rows={5}
+                aria-describedby="bulk-attendance-summary"
+                value={bulkAttendanceText}
+                onChange={(event) => setBulkAttendanceText(event.target.value)}
+                placeholder={t("agenda.loadAttendancePlaceholder")}
+                className="min-h-28 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              <WhatsAppTextImport
+                targetId="bulk-attendance-text"
+                disabled={loadingBulkAttendance}
+                onText={(value) => {
+                  const relevant = value.startsWith(t("agenda.whatsappFailed"))
+                    ? value
+                    : recentAttendanceText(value) || t("agenda.attendanceNothingDetected");
+                  setBulkAttendanceText((current) =>
+                    current
+                      ? `${current}${current.endsWith("\n") ? "" : "\n"}${relevant}`
+                      : relevant,
+                  );
+                }}
+                onBusy={setImportingWhatsapp}
+              />
+            </div>
+          </div>
+          <p id="bulk-attendance-summary" role="status" className="text-sm text-muted-foreground">
+            {bulkAttendanceImportableCount > 0
+              ? t("agenda.attendanceImportPreview", {
+                  count: bulkAttendanceImportableCount,
+                  dates: Array.from(new Set(bulkAttendanceGroups.map((group) => group.date)))
+                    .map(formatDate)
+                    .join(", "),
+                })
+              : bulkAttendanceText.trim()
+                ? t("agenda.attendanceNothingDetected")
+                : t("agenda.loadAttendanceHint")}
+          </p>
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="submit"
+              disabled={
+                importingWhatsapp || loadingBulkAttendance || bulkAttendanceImportableCount === 0
+              }
+            >
+              {loadingBulkAttendance ? t("agenda.loadingAttendance") : t("agenda.save")}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              onClick={() => {
+                setBulkAttendanceOpen(false);
+                setBulkAttendanceText("");
+              }}
+              disabled={loadingBulkAttendance}
+              aria-label={t("agenda.cancel")}
+              title={t("agenda.cancel")}
+            >
+              <IconX aria-hidden="true" />
+            </Button>
+          </div>
+        </form>
+      ) : null}
+
       {selectedSessions.length > 0 ? (
         <>
-          {bulkAttendanceOpen ? (
-            <form
-              onSubmit={loadBulkAttendance}
-              className="mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4 border-y border-border bg-muted/25 py-4"
-            >
-              <div className="grid gap-1.5">
-                <Label htmlFor="bulk-attendance-text">{t("agenda.loadAttendance")}</Label>
-                <textarea
-                  id="bulk-attendance-text"
-                  rows={5}
-                  value={bulkAttendanceText}
-                  onChange={(event) => setBulkAttendanceText(event.target.value)}
-                  placeholder={t("agenda.loadAttendancePlaceholder")}
-                  className="min-h-28 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                <p className="text-xs text-muted-foreground">{t("agenda.loadAttendanceHint")}</p>
-                <div className="grid gap-0.5 text-xs" aria-live="polite">
-                  {parsedAttendance.dates.length > 0 ? (
-                    <span>
-                      {t("agenda.attendanceDatesDetected", {
-                        dates: parsedAttendance.dates.map(formatDate).join(", "),
-                      })}
-                    </span>
-                  ) : null}
-                  <span>
-                    {t("agenda.attendanceDetected", {
-                      count: parsedAttendance.valid.length,
-                    })}
-                  </span>
-                  {parsedAttendance.invalid.length > 0 ? (
-                    <span className="text-amber-700 dark:text-amber-300">
-                      {t("agenda.attendanceInvalid", {
-                        count: parsedAttendance.invalid.length,
-                      })}
-                    </span>
-                  ) : null}
-                  {bulkAttendanceUnknownCount > 0 ? (
-                    <span className="text-amber-700 dark:text-amber-300">
-                      {t("agenda.attendanceUnknown", {
-                        count: bulkAttendanceUnknownCount,
-                      })}
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-              <div className="flex items-center justify-end gap-2">
-                <Button
-                  type="submit"
-                  disabled={loadingBulkAttendance || bulkAttendanceImportableCount === 0}
-                >
-                  {loadingBulkAttendance ? t("agenda.loadingAttendance") : t("agenda.save")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon"
-                  onClick={() => {
-                    setBulkAttendanceOpen(false);
-                    setBulkAttendanceText("");
-                  }}
-                  disabled={loadingBulkAttendance}
-                  aria-label={t("agenda.cancel")}
-                  title={t("agenda.cancel")}
-                >
-                  <IconX aria-hidden="true" />
-                </Button>
-              </div>
-            </form>
-          ) : null}
-
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -580,7 +531,7 @@ export function AttendanceTab() {
                         : t("agenda.noAttendanceToConfirm")
                       : t("agenda.markedStudents", {
                           marked: markedCount,
-                          total: attendanceRows.length,
+                          total: visibleRows.length,
                         })}
               </p>
             </div>
@@ -602,7 +553,7 @@ export function AttendanceTab() {
                   )}
                 >
                   {t("agenda.allStatuses")}
-                  <span className="font-mono tabular-nums">{attendanceRows.length}</span>
+                  <span className="font-mono tabular-nums">{visibleRows.length}</span>
                 </button>
                 {ATTENDANCE_STATUS_OPTIONS.map((option) => {
                   const active = attendanceFilter === option.value;
@@ -707,7 +658,11 @@ export function AttendanceTab() {
             </div>
           ) : filteredRows.length === 0 ? (
             <p className="border-y border-dashed border-border py-10 text-center text-sm text-muted-foreground">
-              {t("agenda.noStudentsInAttendanceStatus")}
+              {t(
+                studentQuery.trim()
+                  ? "agenda.noStudentsFound"
+                  : "agenda.noStudentsInAttendanceStatus",
+              )}
             </p>
           ) : (
             <>
@@ -730,7 +685,7 @@ export function AttendanceTab() {
                         onChange={(status) => mark(row.legajo, status)}
                         ariaLabel={t("agenda.attendanceOf", { name: fullName })}
                         size="sm"
-                        className="grid grid-cols-3 gap-1"
+                        className="grid grid-cols-2 gap-1"
                       />
                     </article>
                   );
