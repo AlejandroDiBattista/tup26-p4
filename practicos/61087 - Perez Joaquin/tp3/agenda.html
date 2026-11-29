@@ -18,6 +18,8 @@
       h1 { margin: 0; font-family: Georgia, serif; font-size: clamp(2rem, 5vw, 2.7rem); }
       input { width: 100%; padding: 12px 18px; border: 1px solid #d7ded6; border-radius: 999px; background: #fffefa; color: inherit; }
       input:focus { outline: 3px solid #b9d3bd; border-color: #527958; }
+      .agregar { padding: 12px 19px; border: 0; border-radius: 999px; background: #294333; color: white; font-weight: 700; }
+      .agregar:hover { background: #1d3326; }
     }
 
     .cantidad { margin: -15px 0 15px; color: #637067; font-size: .9rem; }
@@ -40,9 +42,27 @@
     }
     .vacio { grid-column: 1 / -1; padding: 48px; border: 1px dashed #b7c2b8; border-radius: 16px; color: #637067; text-align: center; }
 
+    dialog { width: min(560px, calc(100% - 32px)); border: 0; border-radius: 18px; padding: 0; color: #26352a; box-shadow: 0 20px 60px #14201855; }
+    dialog::backdrop { background: #16251a88; }
+    form {
+      padding: 0;
+      .titulo-dialogo { padding: 22px 28px 18px; border-bottom: 1px solid #dfe4df; }
+      h2 { margin: 0; font-family: Georgia, serif; font-size: 1.8rem; }
+      .titulo-dialogo p { margin: 5px 0 0; color: #637067; font-size: .92rem; }
+      .campos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 20px 28px; }
+      label { display: grid; gap: 6px; color: #455149; font-size: .88rem; font-weight: 700; }
+      input { width: 100%; padding: 10px; border: 1px solid #cbd4cb; border-radius: 8px; background: #f5f6f3; color: inherit; }
+      input:focus { outline: 3px solid #b9d3bd; border-color: #527958; }
+      .acciones { display: flex; gap: 10px; justify-content: end; margin-top: 0; padding: 12px 16px; border-top: 1px solid #dfe4df; }
+      button { border: 0; border-radius: 8px; padding: 10px 15px; font-weight: 700; }
+      .guardar { background: #294333; color: white; }
+      .cancelar { background: #e9ede8; color: #334137; }
+      .eliminar { margin-right: auto; background: #ffebeb; color: #a3262d; }
+    }
+
 
     @media (max-width: 760px) { header { grid-template-columns: 1fr auto; .buscador { grid-column: 1 / -1; grid-row: 2; } } .lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 510px) { main { width: min(100% - 24px, 1104px); margin: 25px auto; } .lista { grid-template-columns: 1fr; } }
+    @media (max-width: 510px) { main { width: min(100% - 24px, 1104px); margin: 25px auto; } .lista, form .campos { grid-template-columns: 1fr; } form .titulo-dialogo { padding: 20px; } form .campos { padding: 18px 20px; } }
   </style>
 </head>
 <body>
@@ -81,6 +101,57 @@
           || a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }))
     }
 
+    function siguienteId() {
+      return Math.max(0, ...estado.alumnos.map(alumno => Number(alumno.id) || 0)) + 1
+    }
+
+    function abrirAlta() {
+      const dialogo = document.querySelector('#dialogo')
+      estado.alumnoEditando = null
+      dialogo.querySelector('form').reset()
+      dialogo.showModal()
+      dialogo.querySelector('[name="apellido"]').focus()
+    }
+
+    function abrirEdicion(alumno) {
+      const dialogo = document.querySelector('#dialogo')
+      const formulario = dialogo.querySelector('form')
+      estado.alumnoEditando = alumno
+      for (const campo of ['apellido', 'nombre', 'legajo', 'comision', 'telefono', 'github']) {
+        formulario.elements[campo].value = alumno[campo] ?? ''
+      }
+      dialogo.showModal()
+      formulario.elements.apellido.focus()
+    }
+
+    function cerrarDialogo() {
+      estado.alumnoEditando = null
+      document.querySelector('#dialogo').close()
+    }
+
+    function guardarFormulario(evento) {
+      evento.preventDefault()
+      const formulario = evento.currentTarget
+      if (!formulario.reportValidity()) return
+      const datos = Object.fromEntries(new FormData(formulario).entries())
+      for (const campo in datos) datos[campo] = datos[campo].trim()
+
+      if (estado.alumnoEditando) Object.assign(estado.alumnoEditando, datos)
+      else estado.alumnos.push({ id: siguienteId(), favorito: false, ...datos })
+
+      estado.alumnos = [...estado.alumnos]
+      guardar()
+      cerrarDialogo()
+    }
+
+    function eliminarAlumno() {
+      const alumno = estado.alumnoEditando
+      if (!alumno || !confirm(`¿Eliminar a ${alumno.apellido}, ${alumno.nombre}?`)) return
+      estado.alumnos = estado.alumnos.filter(actual => actual.id !== alumno.id)
+      guardar()
+      cerrarDialogo()
+    }
+
     function alternarFavorito(alumno, evento) {
       evento.stopPropagation()
       alumno.favorito = !alumno.favorito
@@ -88,20 +159,34 @@
       guardar()
     }
 
+    function manejarTeclado(alumno, evento) {
+      if (evento.target.closest('button')) return
+      if (evento.key === 'Enter') { evento.preventDefault(); abrirEdicion(alumno) }
+      if (evento.key === ' ') { evento.preventDefault(); alternarFavorito(alumno, evento) }
+    }
+
     html`
       <header>
         <h1>Agenda</h1>
         <label class="buscador"><span class="sr-only">Buscar alumno</span><input type="search" placeholder="Buscar alumno..." autocomplete="off" @input="${evento => estado.busqueda = evento.target.value}"></label>
+        <button class="agregar" type="button" @click="${abrirAlta}">+ Agregar</button>
       </header>
       <p class="cantidad">${() => `${alumnosVisibles().length} alumno${alumnosVisibles().length === 1 ? '' : 's'} para mostrar`}</p>
       <section aria-label="Alumnos"><ul class="lista">
         ${() => alumnosVisibles().length ? alumnosVisibles().map(alumno => html`
-          <li class="tarjeta"><article>
+          <li class="tarjeta"><article tabindex="0" @click="${() => abrirEdicion(alumno)}" @keydown="${evento => manejarTeclado(alumno, evento)}">
             <div class="encabezado"><h2>${alumno.apellido} <span>${alumno.nombre}</span></h2><button class="favorito" type="button" aria-label="${() => alumno.favorito ? 'Quitar de favoritos' : 'Marcar como favorito'}" @click="${evento => alternarFavorito(alumno, evento)}">${() => alumno.favorito ? '★' : '☆'}</button></div>
             <address><p>${alumno.telefono}</p><p>@${alumno.github}</p></address><footer><span>${alumno.comision}</span><span>${alumno.legajo}</span></footer>
           </article></li>
         `) : html`<li class="vacio">No hay alumnos para mostrar.</li>`}
       </ul></section>
+      <dialog id="dialogo" @close="${() => estado.alumnoEditando = null}"><form @submit="${guardarFormulario}">
+        <div class="titulo-dialogo"><h2>${() => estado.alumnoEditando ? 'Editar alumno' : 'Agregar alumno'}</h2><p>${() => estado.alumnoEditando ? 'Actualizá los datos del alumno.' : 'Completá los datos del nuevo alumno.'}</p></div>
+        <div class="campos">
+          <label>Apellido<input name="apellido" required></label><label>Nombre<input name="nombre" required></label><label>Legajo<input name="legajo" required inputmode="numeric"></label><label>Comisión<input name="comision" required placeholder="Ej.: C1"></label><label>Teléfono<input name="telefono" required type="tel"></label><label>Usuario de GitHub<input name="github" required autocomplete="off"></label>
+        </div>
+        <div class="acciones">${() => estado.alumnoEditando ? html`<button class="eliminar" type="button" @click="${eliminarAlumno}">Eliminar</button>` : ''}<button class="guardar" type="submit">Guardar</button><button class="cancelar" type="button" @click="${cerrarDialogo}">Cancelar</button></div>
+      </form></dialog>
     `(app)
   </script>
 </body>
