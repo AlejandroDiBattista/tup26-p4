@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiniCRM</title>
+  <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script>
+  <script crossorigin src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body, #root {
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #f4f5f7;
+      color: #1e242b;
+      font-size: 14px;
+    }
+    .app-shell {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      height: 100%;
+      overflow: hidden;
+    }
+    .master-pane {
+      background: #ffffff;
+      border-right: 1px solid #dfe3e8;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
+    .pane-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid #dfe3e8;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .pane-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    h1 { font-size: 17px; font-weight: 700; }
+    h2 { font-size: 15px; font-weight: 700; }
+    h3 { font-size: 13px; font-weight: 700; color: #3c4652; margin-bottom: 8px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid #cbd2d9;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 13px;
+      background: #fff;
+      color: #1e242b;
+    }
+    textarea { resize: vertical; min-height: 54px; }
+    button {
+      padding: 6px 11px;
+      border: 1px solid #cbd2d9;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #1e242b;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #f0f2f5; }
+    button.primary {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+      color: #ffffff;
+    }
+    button.primary:hover { background: #1e40af; }
+    button.success {
+      background: #15803d;
+      border-color: #15803d;
+      color: #ffffff;
+    }
+    button.danger {
+      background: #b91c1c;
+      border-color: #b91c1c;
+      color: #ffffff;
+    }
+    .nuevo-cliente-box {
+      padding: 12px 16px;
+      background: #f9fafb;
+      border-bottom: 1px solid #dfe3e8;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .cliente-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .cliente-item {
+      padding: 10px 12px;
+      border: 1px solid #e5e7eb;
+      border-radius: 7px;
+      cursor: pointer;
+      background: #fff;
+    }
+    .cliente-item.active {
+      border-color: #1d4ed8;
+      background: #eff6ff;
+    }
+    .cliente-nombre { font-weight: 700; font-size: 14px; }
+    .cliente-sub { font-size: 12px; color: #52606d; margin-top: 2px; }
+    .detail-pane {
+      padding: 16px 20px;
+      height: 100%;
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 14px;
+    }
+    .detail-top {
+      background: #ffffff;
+      border: 1px solid #dfe3e8;
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .detail-top-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px 10px;
+    }
+    .form-full { grid-column: 1 / -1; }
+    .actions-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      justify-content: flex-end;
+    }
+    .activities-section {
+      background: #ffffff;
+      border: 1px solid #dfe3e8;
+      border-radius: 8px;
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 16px;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .subform-box {
+      border-right: 1px solid #e5e7eb;
+      padding-right: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+    .lists-box {
+      display: grid;
+      grid-template-rows: 1fr 1fr;
+      gap: 10px;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .list-block {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .scroll-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-right: 4px;
+    }
+    .act-card {
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: #fff;
+    }
+    .act-card.done {
+      background: #f8fafc;
+      color: #64748b;
+    }
+    .act-title { font-weight: 600; font-size: 13px; }
+    .act-meta { font-size: 11px; color: #64748b; }
+    .act-btns { display: flex; gap: 5px; flex-shrink: 0; }
+    .toast {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      background: #1e242b;
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      z-index: 50;
+    }
+    .empty-state {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: #64748b;
+      background: #fff;
+      border: 1px solid #dfe3e8;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback } = React;
+
+    async function api(url, options = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...options,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Error en la solicitud");
+      }
+      return data;
+    }
+
+    function App() {
+      const [busqueda, setBusqueda] = useState("");
+      const [clientes, setClientes] = useState([]);
+      const [seleccionadoId, setSeleccionadoId] = useState(null);
+      const [detalle, setDetalle] = useState(null);
+      const [mensaje, setMensaje] = useState("");
+
+      const [mostrarAltaCliente, setMostrarAltaCliente] = useState(false);
+      const [nuevoCliente, setNuevoCliente] = useState({
+        nombre: "", empresa: "", email: "", telefono: "", notas: ""
+      });
+
+      const [editCliente, setEditCliente] = useState({
+        nombre: "", empresa: "", email: "", telefono: "", notas: ""
+      });
+
+      const [editandoActividadId, setEditandoActividadId] = useState(null);
+      const [formActividad, setFormActividad] = useState({
+        titulo: "", tipo: "Seguimiento", fecha: ""
+      });
+
+      const notificar = (texto) => {
+        setMensaje(texto);
+        setTimeout(() => setMensaje(""), 2800);
+      };
+
+      const cargarClientes = useCallback(async (q = busqueda) => {
+        const lista = await api(`/api/clientes?q=${encodeURIComponent(q)}`);
+        setClientes(lista);
+        if (lista.length > 0 && seleccionadoId === null) {
+          setSeleccionadoId(lista[0].id);
+        } else if (seleccionadoId !== null && !lista.some((c) => c.id === seleccionadoId)) {
+          const siguiente = lista[0]?.id ?? null;
+          setSeleccionadoId(siguiente);
+          if (siguiente === null) setDetalle(null);
+        }
+      }, [busqueda, seleccionadoId]);
+
+      const cargarDetalle = useCallback(async (id) => {
+        if (!id) return;
+        const data = await api(`/api/clientes/${id}`);
+        setDetalle(data);
+        setEditCliente({
+          nombre: data.nombre || "",
+          empresa: data.empresa || "",
+          email: data.email || "",
+          telefono: data.telefono || "",
+          notas: data.notas || "",
+        });
+      }, []);
+
+      useEffect(() => {
+        cargarClientes(busqueda).catch((e) => notificar(e.message));
+      }, [busqueda]);
+
+      useEffect(() => {
+        if (seleccionadoId) {
+          cargarDetalle(seleccionadoId).catch((e) => notificar(e.message));
+          setEditandoActividadId(null);
+          setFormActividad({ titulo: "", tipo: "Seguimiento", fecha: "" });
+        }
+      }, [seleccionadoId, cargarDetalle]);
+
+      const handleCrearCliente = async (e) => {
+        e.preventDefault();
+        try {
+          const creado = await api("/api/clientes", {
+            method: "POST",
+            body: JSON.stringify(nuevoCliente),
+          });
+          setNuevoCliente({ nombre: "", empresa: "", email: "", telefono: "", notas: "" });
+          setMostrarAltaCliente(false);
+          setSeleccionadoId(creado.id);
+          await cargarClientes(busqueda);
+          notificar("Cliente agregado");
+        } catch (err) {
+          notificar(err.message);
+        }
+      };
+
+      const handleGuardarCliente = async (e) => {
+        e.preventDefault();
+        if (!detalle) return;
+        try {
+          await api(`/api/clientes/${detalle.id}`, {
+            method: "PUT",
+            body: JSON.stringify(editCliente),
+          });
+          await cargarClientes(busqueda);
+          await cargarDetalle(detalle.id);
+          notificar("Ficha actualizada");
+        } catch (err) {
+          notificar(err.message);
+        }
+      };
+
+      const handleEliminarCliente = async () => {
+        if (!detalle) return;
+        try {
+          await api(`/api/clientes/${detalle.id}`, { method: "DELETE" });
+          const idBorrado = detalle.id;
+          if (seleccionadoId === idBorrado) {
+            setSeleccionadoId(null);
+            setDetalle(null);
+          }
+          await cargarClientes(busqueda);
+          notificar("Cliente eliminado");
+        } catch (err) {
+          notificar(err.message);
+        }
+      };
+
+      const handleSubmitActividad = async (e) => {
+        e.preventDefault();
+        if (!detalle) return;
+        try {
+          if (editandoActividadId) {
+            await api(`/api/actividades/${editandoActividadId}`, {
+              method: "PUT",
+              body: JSON.stringify(formActividad),
+            });
+            notificar("Actividad actualizada");
+          } else {
+            await api(`/api/clientes/${detalle.id}/actividades`, {
+              method: "POST",
+              body: JSON.stringify(formActividad),
+            });
+            notificar("Actividad agregada");
+          }
+          setEditandoActividadId(null);
+          setFormActividad({ titulo: "", tipo: "Seguimiento", fecha: "" });
+          await cargarDetalle(detalle.id);
+        } catch (err) {
+          notificar(err.message);
+        }
+      };
+
+      const handleCompletarActividad = async (actId) => {
+        try {
+          await api(`/api/actividades/${actId}/completar`, { method: "POST" });
+          if (editandoActividadId === actId) {
+            setEditandoActividadId(null);
+            setFormActividad({ titulo: "", tipo: "Seguimiento", fecha: "" });
+          }
+          await cargarDetalle(detalle.id);
+          notificar("Actividad completada");
+        } catch (err) {
+          notificar(err.message);
+        }
+      };
+
+      const iniciarEdicionActividad = (act) => {
+        if (act.completada) return;
+        setEditandoActividadId(act.id);
+        setFormActividad({
+          titulo: act.titulo,
+          tipo: act.tipo,
+          fecha: act.fecha || "",
+        });
+      };
+
+      const pendientes = (detalle?.actividades || []).filter((a) => !a.completada);
+      const completadas = (detalle?.actividades || []).filter((a) => a.completada);
+
+      return (
+        <div className="app-shell">
+          <aside className="master-pane">
+            <div className="pane-header">
+              <div className="pane-title-row">
+                <h1>MiniCRM</h1>
+                <button className="primary" onClick={() => setMostrarAltaCliente((v) => !v)}>
+                  {mostrarAltaCliente ? "Cerrar" : "+ Cliente"}
+                </button>
+              </div>
+              <input
+                type="search"
+                placeholder="Buscar por cualquier campo..."
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+              />
+            </div>
+
+            {mostrarAltaCliente && (
+              <form className="nuevo-cliente-box" onSubmit={handleCrearCliente}>
+                <h3>Nuevo cliente</h3>
+                <input
+                  placeholder="Nombre *"
+                  value={nuevoCliente.nombre}
+                  onChange={(e) => setNuevoCliente({ ...nuevoCliente, nombre: e.target.value })}
+                  required
+                />
+                <input
+                  placeholder="Empresa"
+                  value={nuevoCliente.empresa}
+                  onChange={(e) => setNuevoCliente({ ...nuevoCliente, empresa: e.target.value })}
+                />
+                <input
+                  placeholder="Email"
+                  value={nuevoCliente.email}
+                  onChange={(e) => setNuevoCliente({ ...nuevoCliente, email: e.target.value })}
+                />
+                <input
+                  placeholder="Teléfono"
+                  value={nuevoCliente.telefono}
+                  onChange={(e) => setNuevoCliente({ ...nuevoCliente, telefono: e.target.value })}
+                />
+                <button type="submit" className="success">Guardar cliente</button>
+              </form>
+            )}
+
+            <div className="cliente-list">
+              {clientes.map((c) => (
+                <div
+                  key={c.id}
+                  className={`cliente-item ${c.id === seleccionadoId ? "active" : ""}`}
+                  onClick={() => setSeleccionadoId(c.id)}
+                >
+                  <div className="cliente-nombre">{c.nombre}</div>
+                  <div className="cliente-sub">
+                    {[c.empresa, c.email, c.telefono].filter(Boolean).join(" · ") || "Sin datos extra"}
+                  </div>
+                </div>
+              ))}
+              {clientes.length === 0 && (
+                <div className="cliente-sub" style={{ padding: 12 }}>Sin resultados</div>
+              )}
+            </div>
+          </aside>
+
+          <main className="detail-pane">
+            {!detalle ? (
+              <div className="empty-state">Seleccioná o creá un cliente para ver su detalle</div>
+            ) : (
+              <>
+                <section className="detail-top">
+                  <div className="detail-top-head">
+                    <h2>Detalle del cliente #{detalle.id}</h2>
+                    <button className="danger" onClick={handleEliminarCliente}>
+                      Eliminar cliente
+                    </button>
+                  </div>
+                  <form onSubmit={handleGuardarCliente}>
+                    <div className="form-grid">
+                      <input
+                        placeholder="Nombre *"
+                        value={editCliente.nombre}
+                        onChange={(e) => setEditCliente({ ...editCliente, nombre: e.target.value })}
+                        required
+                      />
+                      <input
+                        placeholder="Empresa"
+                        value={editCliente.empresa}
+                        onChange={(e) => setEditCliente({ ...editCliente, empresa: e.target.value })}
+                      />
+                      <input
+                        placeholder="Email"
+                        value={editCliente.email}
+                        onChange={(e) => setEditCliente({ ...editCliente, email: e.target.value })}
+                      />
+                      <input
+                        placeholder="Teléfono"
+                        value={editCliente.telefono}
+                        onChange={(e) => setEditCliente({ ...editCliente, telefono: e.target.value })}
+                      />
+                      <textarea
+                        className="form-full"
+                        placeholder="Notas del cliente"
+                        value={editCliente.notas}
+                        onChange={(e) => setEditCliente({ ...editCliente, notas: e.target.value })}
+                      />
+                    </div>
+                    <div className="actions-row">
+                      <button type="submit" className="primary">Guardar cambios</button>
+                    </div>
+                  </form>
+                </section>
+
+                <section className="activities-section">
+                  <form className="subform-box" onSubmit={handleSubmitActividad}>
+                    <h3>{editandoActividadId ? "Editar actividad" : "Nueva actividad"}</h3>
+                    <input
+                      placeholder="Título de la actividad *"
+                      value={formActividad.titulo}
+                      onChange={(e) => setFormActividad({ ...formActividad, titulo: e.target.value })}
+                      required
+                    />
+                    <select
+                      value={formActividad.tipo}
+                      onChange={(e) => setFormActividad({ ...formActividad, tipo: e.target.value })}
+                    >
+                      <option value="Seguimiento">Seguimiento</option>
+                      <option value="Llamada">Llamada</option>
+                      <option value="Reunión">Reunión</option>
+                      <option value="Correo">Correo</option>
+                    </select>
+                    <input
+                      type="date"
+                      value={formActividad.fecha}
+                      onChange={(e) => setFormActividad({ ...formActividad, fecha: e.target.value })}
+                    />
+                    <div className="actions-row">
+                      {editandoActividadId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditandoActividadId(null);
+                            setFormActividad({ titulo: "", tipo: "Seguimiento", fecha: "" });
+                          }}
+                        >
+                          Cancelar
+                        </button>
+                      )}
+                      <button type="submit" className="primary">
+                        {editandoActividadId ? "Actualizar" : "Agregar actividad"}
+                      </button>
+                    </div>
+                  </form>
+
+                  <div className="lists-box">
+                    <div className="list-block">
+                      <h3>Compromisos / Pendientes ({pendientes.length})</h3>
+                      <div className="scroll-list">
+                        {pendientes.map((act) => (
+                          <div key={act.id} className="act-card">
+                            <div>
+                              <div className="act-title">{act.titulo}</div>
+                              <div className="act-meta">
+                                {act.tipo}{act.fecha ? ` · ${act.fecha}` : ""}
+                              </div>
+                            </div>
+                            <div className="act-btns">
+                              <button className="success" onClick={() => handleCompletarActividad(act.id)}>
+                                Completar
+                              </button>
+                              <button onClick={() => iniciarEdicionActividad(act)}>
+                                Editar
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                        {pendientes.length === 0 && (
+                          <div className="act-meta">Sin actividades pendientes</div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="list-block">
+                      <h3>Completadas - Solo lectura ({completadas.length})</h3>
+                      <div className="scroll-list">
+                        {completadas.map((act) => (
+                          <div key={act.id} className="act-card done">
+                            <div>
+                              <div className="act-title">{act.titulo}</div>
+                              <div className="act-meta">
+                                {act.tipo}{act.fecha ? ` · ${act.fecha}` : ""} · Completada
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                        {completadas.length === 0 && (
+                          <div className="act-meta">Sin actividades completadas</div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </>
+            )}
+          </main>
+
+          {mensaje && <div className="toast">{mensaje}</div>}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
