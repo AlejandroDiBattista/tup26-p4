@@ -1,156 +1,108 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Agenda</title>
+  <title>Agenda de alumnos</title>
   <style>
-    body { margin: 0; padding: 32px 20px; font: 16px sans-serif; background: #f5f6f4; }
-    main { width: 1104px; max-width: 100%; margin: auto; }
-    h1 { margin: 0 0 24px; }
-    ul { display: grid; grid-template-columns: repeat(3, 360px); justify-content: center; gap: 12px; padding: 0; list-style: none; }
-    li { min-width: 0; padding: 20px; border: 1px solid #d9ded9; border-radius: 16px; background: white; text-align: center; }
-    @media (max-width: 1120px) { ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 700px) { ul { grid-template-columns: 1fr; } }
+    :root { color: #26352a; background: #f5f6f2; font-family: system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { min-width: 320px; margin: 0; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    main { width: min(1104px, calc(100% - 40px)); margin: 48px auto; }
+    header {
+      display: grid; grid-template-columns: 1fr minmax(230px, 300px) auto; gap: 10px; align-items: center; margin-bottom: 28px;
+      h1 { margin: 0; font-family: Georgia, serif; font-size: clamp(2rem, 5vw, 2.7rem); }
+      input { width: 100%; padding: 12px 18px; border: 1px solid #d7ded6; border-radius: 999px; background: #fffefa; color: inherit; }
+      input:focus { outline: 3px solid #b9d3bd; border-color: #527958; }
+    }
+
+    .cantidad { margin: -15px 0 15px; color: #637067; font-size: .9rem; }
+    .lista { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; padding: 0; margin: 0; list-style: none; }
+    .tarjeta {
+      min-height: 200px; border: 1px solid #d9dfd8; border-radius: 16px; background: #fffefa; box-shadow: 0 2px 5px #28342b14;
+      article { height: 100%; padding: 20px; outline-offset: -4px; }
+      article:hover { background: #fbfdf9; }
+      article:focus-visible { outline: 3px solid #527958; }
+      .encabezado { display: flex; gap: 12px; justify-content: space-between; align-items: start; }
+      h2 { margin: 0; font-family: Georgia, serif; font-size: 1.55rem; line-height: 1.05; }
+      h2 span { font-family: system-ui, sans-serif; font-size: 1rem; font-weight: 400; white-space: normal; }
+      .favorito { width: 34px; height: 34px; padding: 0; border: 0; background: transparent; color: #89794e; font-size: 1.7rem; line-height: 1; }
+      .favorito:hover, .favorito:focus-visible { border-radius: 50%; background: #f4eedc; }
+      address { margin: 42px 0 16px; color: #455149; font-size: .9rem; font-style: normal; }
+      address p { margin: 6px 0; overflow-wrap: anywhere; }
+      address p:first-child { color: #27332a; font-weight: 700; }
+      footer { border-top: 1px solid #e3e7e2; padding-top: 13px; color: #637067; font-size: .8rem; font-weight: 700; letter-spacing: .08em; }
+      footer span + span::before { content: ' · '; }
+    }
+    .vacio { grid-column: 1 / -1; padding: 48px; border: 1px dashed #b7c2b8; border-radius: 16px; color: #637067; text-align: center; }
+
+
+    @media (max-width: 760px) { header { grid-template-columns: 1fr auto; .buscador { grid-column: 1 / -1; grid-row: 2; } } .lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 510px) { main { width: min(100% - 24px, 1104px); margin: 25px auto; } .lista { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <main id="app"></main>
-  
-
-  <article>
-    <header>
-      <span>
-
-      </span>
-    </header>
-  </article>
 
   <script type="module">
-    import { html, reactive, watch } from 'https://esm.sh/@arrow-js/core'
-    import alumnos from './alumnos.json' with { type: 'json' }
+    import { html, reactive } from 'https://esm.sh/@arrow-js/core'
+    import datosIniciales from './alumnos.json' with { type: 'json' }
 
-    const app = document.getElementById('app')
-    html`
-      <h1>Alumnos</h1>
-      <ul>
-        ${alumnos.map(a => html`<li>${a.nombre} <b>${a.apellido}</b></li>`)}
-      </ul>
-    `(app)
-    
+    const CLAVE = 'tp3-agenda-alumnos'
+    const app = document.querySelector('#app')
+    const guardados = localStorage.getItem(CLAVE)
     const estado = reactive({
-      alumnos : alumnos,
-      busqueda : '',
-      alumSel : null 
-    })  
+      alumnos: guardados ? JSON.parse(guardados) : structuredClone(datosIniciales),
+      busqueda: '',
+      alumnoEditando: null
+    })
 
-    async function fichasAlumnos() {
-      const datosGuardados = localStorage.getItem('alumnos')
-      if (datosGuardados) {
-        estado.alumnos = JSON.parse(datosGuardados)
-      }else{
-        try {
-          const respuesta = await fetch('./alumnos.json')
-          const datos = await respuesta.json()
-          estado.alumnos = datos
-          guardar()
-        } catch (error) {
-          console.error("Error al cargar alumno",error)          
-        }
-      }
-    }
-    
-    function guradar() {
-      localStorage.setItem('alumnos',JSON.stringify(estado.alumnos))
+    if (!guardados) guardar()
+
+    function guardar() {
+      localStorage.setItem(CLAVE, JSON.stringify(estado.alumnos))
     }
 
-    function buscar () {
-      const texto = estado.busqueda.toLowerCase()
-      let resultado = state.alumnos.filter(a => 
-        a.nombre.toLowerCase().includes(texto) || 
-        a.apellido.toLowerCase().includes(texto) ||
-        a.legajo.includes(texto) ||
-        a.github.toLowerCase().includes(texto)
-    )}
-
-    resultado.sort((a, b) => {
-    if (a.favorito !== b.favorito) {
-      return a.favorito ? -1 : 1;
+    function normalizar(texto) {
+      return String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
     }
-    const cmpApellido = a.apellido.localeCompare(b.apellido, 'es', { sensitivity: 'base' });
-    if (cmpApellido !== 0) return cmpApellido;
-      return a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' });
-    });
+
+    function alumnosVisibles() {
+      const busqueda = normalizar(estado.busqueda)
+      return [...estado.alumnos]
+        .filter(alumno => [alumno.apellido, alumno.nombre, alumno.legajo, alumno.comision, alumno.telefono, alumno.github]
+          .some(valor => normalizar(valor).includes(busqueda)))
+        .sort((a, b) => Number(b.favorito) - Number(a.favorito)
+          || a.apellido.localeCompare(b.apellido, 'es', { sensitivity: 'base' })
+          || a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }))
+    }
 
     function alternarFavorito(alumno, evento) {
-      if(evento) {
-        evento.stopPropagation();
-      }
-      alumno.favorito = !alumno.favorito;
-      guardarEnLocal();
+      evento.stopPropagation()
+      alumno.favorito = !alumno.favorito
+      estado.alumnos = [...estado.alumnos]
+      guardar()
     }
 
-    function abrirDialogo(alumno = null) {
-      state.alumnoEnEdicion = alumno;
-      state.dialogoAbierto = true;
-      
-      const dialog = document.querySelector('dialog');
-      if (dialog) dialog.showModal();
-    }
-
-    function cerrarDialogo() {
-      state.dialogoAbierto = false;
-      state.alumnoEnEdicion = null;
-      const dialog = document.querySelector('dialog');
-      if (dialog) dialog.close();
-    }
-
-    function guardarFormulario(evento) {
-      evento.preventDefault();
-      const form = evento.target;
-      const formData = new FormData(form);
-      
-      const datosNuevo = {
-        apellido: formData.get('apellido'),
-        nombre: formData.get('nombre'),
-        legajo: formData.get('legajo'),
-        comision: formData.get('comision'),
-        telefono: formData.get('telefono'),
-        github: formData.get('github')
-      };
-
-      if (state.alumnoEnEdicion) {
-        // Editar existente
-        Object.assign(state.alumnoEnEdicion, datosNuevo);
-      } else {
-        // Agregar nuevo (generar ID pseudo-aleatorio o incremental)
-        const nuevoId = state.alumnos.length > 0 ? Math.max(...state.alumnos.map(a => a.id)) + 1 : 1;
-        state.alumnos.push({
-          id: nuevoId,
-          favorito: false,
-          ...datosNuevo
-        });
-      }
-      
-      guardarEnLocal();
-      cerrarDialogo();
-    }
-
-    function eliminarAlumno(id) {
-      state.alumnos = state.alumnos.filter(a => a.id !== id);
-      guardarEnLocal();
-      cerrarDialogo();
-    }
-
-    function manejarTecladoTarjeta(evento, alumno) {
-      if (evento.key === 'Enter') {
-        abrirDialogo(alumno);
-      } else if (evento.key === ' ') {
-        evento.preventDefault();
-        alternarFavorito(alumno);
-      }
-    }
-
+    html`
+      <header>
+        <h1>Agenda</h1>
+        <label class="buscador"><span class="sr-only">Buscar alumno</span><input type="search" placeholder="Buscar alumno..." autocomplete="off" @input="${evento => estado.busqueda = evento.target.value}"></label>
+      </header>
+      <p class="cantidad">${() => `${alumnosVisibles().length} alumno${alumnosVisibles().length === 1 ? '' : 's'} para mostrar`}</p>
+      <section aria-label="Alumnos"><ul class="lista">
+        ${() => alumnosVisibles().length ? alumnosVisibles().map(alumno => html`
+          <li class="tarjeta"><article>
+            <div class="encabezado"><h2>${alumno.apellido} <span>${alumno.nombre}</span></h2><button class="favorito" type="button" aria-label="${() => alumno.favorito ? 'Quitar de favoritos' : 'Marcar como favorito'}" @click="${evento => alternarFavorito(alumno, evento)}">${() => alumno.favorito ? '★' : '☆'}</button></div>
+            <address><p>${alumno.telefono}</p><p>@${alumno.github}</p></address><footer><span>${alumno.comision}</span><span>${alumno.legajo}</span></footer>
+          </article></li>
+        `) : html`<li class="vacio">No hay alumnos para mostrar.</li>`}
+      </ul></section>
+    `(app)
   </script>
 </body>
 </html>
