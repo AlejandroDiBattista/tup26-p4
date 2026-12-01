@@ -18,8 +18,8 @@ const COLORES = {
 };
 
 const ANCHO_MAXIMO_COLUMNA = 30;
-const SEPARACION = 2;
-const LINEAS_FIJAS = 9;
+const SEPARACION = 10;
+const LINEAS_FIJAS = 7;
 const FILAS_VISIBLES = Math.max(1, FILAS - LINEAS_FIJAS);
 
 function parsearCsv(texto) {
@@ -105,6 +105,34 @@ function Atajos({lista}) {
     );
 }
 
+function limitar(valor, minimo, maximo) {
+    return Math.max(minimo, Math.min(valor, maximo));
+}
+
+function calcularFinColumnas(anchos, inicio, disponible) {
+    let fin = inicio;
+    let usado = 0;
+    while (fin < anchos.length && (fin === inicio || usado + anchos[fin] <= disponible)) {
+        usado += anchos[fin];
+        fin++;
+    }
+    return fin;
+}
+
+function ajustarInicioFila(inicio, seleccion, visibles) {
+    if (seleccion < inicio) return seleccion;
+    if (seleccion >= inicio + visibles) return seleccion - visibles + 1;
+    return inicio;
+}
+
+function ajustarInicioColumna(inicio, seleccion, anchos, disponible) {
+    if (seleccion < inicio) return seleccion;
+    while (calcularFinColumnas(anchos, inicio, disponible) <= seleccion) {
+        inicio++;
+    }
+    return inicio;
+}
+
 function App({datosIniciales}) {
     const {exit} = useApp();
 
@@ -112,12 +140,57 @@ function App({datosIniciales}) {
     const [cabecera] = useState(datosIniciales.cabecera);
     const [filas] = useState(datosIniciales.filas);
     
+    const [filaSeleccionada, setFilaSeleccionada] = useState(0);
+    const [columnaSeleccionada, setColumnaSeleccionada] = useState(0);
+    const [inicioFila, setInicioFila] = useState(0);
+    const [inicioColumna, setInicioColumna] = useState(0);
+
+    const hayDatos = cabecera.length > 0;
+
     const numericas = useMemo(() => detectarColumnasNumericas(cabecera, filas), [cabecera, filas]);
     const anchos = useMemo(() => calcularAnchos(cabecera, filas, numericas), [cabecera, filas, numericas]);
     const anchoNumeracion = String(Math.max(filas.length, 1)).length;
-    
-    const columnasVisibles = cabecera.map((_, columna) => columna);
-    const filasVisibles = filas.slice(0, FILAS_VISIBLES);
+    const anchoDisponible = Math.max(1, COLUMNAS - 4 - (anchoNumeracion + SEPARACION));
+
+    const inicioFilaAjustado = ajustarInicioFila(inicioFila, filaSeleccionada, FILAS_VISIBLES);
+    if (inicioFilaAjustado !== inicioFila) setInicioFila(inicioFilaAjustado);
+
+    const inicioColumnaAjustado = ajustarInicioColumna(inicioColumna, columnaSeleccionada, anchos, anchoDisponible);
+    if (inicioColumnaAjustado !== inicioColumna) setInicioColumna(inicioColumnaAjustado);
+
+    const finColumna = calcularFinColumnas(anchos, inicioColumnaAjustado, anchoDisponible);
+    const columnasVisibles = [];
+    for (let columna = inicioColumnaAjustado; columna < finColumna; columna++) {
+        columnasVisibles.push(columna);
+    }
+
+    const filasVisibles = filas.slice(inicioFilaAjustado, inicioFilaAjustado + FILAS_VISIBLES);
+
+    const valorSeleccionado = filas[filaSeleccionada]?.[columnaSeleccionada] ?? '';
+
+    function moverSeleccion(deltaFila, deltaColumna) {
+        setFilaSeleccionada(limitar(filaSeleccionada + deltaFila, 0, filas.length - 1));
+        setColumnaSeleccionada(limitar(columnaSeleccionada + deltaColumna, 0, cabecera.length - 1));
+    }
+
+    useInput((entrada, tecla) => {
+        if (tecla.escape) {
+            exit();
+        // [PARTE 2] navegación
+        } else if (tecla.upArrow) {
+            moverSeleccion(-1, 0);
+        } else if (tecla.downArrow) {
+            moverSeleccion(1, 0);
+        } else if (tecla.leftArrow) {
+            moverSeleccion(0, -1);
+        } else if (tecla.rightArrow) {
+            moverSeleccion(0, 1);
+        } else if (tecla.pageUp) {
+            moverSeleccion(-FILAS_VISIBLES, 0);
+        } else if (tecla.pageDown) {
+            moverSeleccion(FILAS_VISIBLES, 0);
+        }
+    });
 
     useInput((entrada, key) => {
         if (key.escape) {
@@ -144,6 +217,12 @@ function App({datosIniciales}) {
                 <Text color={COLORES.secundario}>{filas.length} filas · {cabecera.length} columnas</Text>
             </Box>
 
+                        <Box marginTop={1}>
+                <Text color={COLORES.secundario}>
+                    Valor › <Text color={COLORES.titulo}>{valorSeleccionado}</Text>
+                </Text>
+            </Box>
+
             <Box flexDirection="column" flexGrow={1} marginTop={1}>
                 <Box>
                     <Box width={anchoNumeracion + SEPARACION}>
@@ -158,27 +237,30 @@ function App({datosIniciales}) {
                         </Box>
                     ))}
                 </Box>
-            </Box>
+            
 
-            {filasVisibles.map((fila, indiceFila) =>(
-                <Box key={indiceFila}>
-                    <Box width={anchoNumeracion + SEPARACION}>
-                        <Text color={COLORES.secundario}>{String(indiceFila + 1).padStart(anchoNumeracion)}</Text>
-                    </Box>  
-                    {columnasVisibles.map((columna) => (
-                            <Box key={columna} width={anchos[columna]}>
-                                <Text color={COLORES.titulo}>
-                                    {alinear(formatearValor(fila[columna], numericas[columna]), anchos[columna] - SEPARACION, numericas[columna])}
-                                </Text>
-                            </Box>
-                    ))}
+                {filasVisibles.map((fila, indiceFila) =>(
+                    <Box key={indiceFila}>
+                        <Box width={anchoNumeracion + SEPARACION}>
+                            <Text color={COLORES.secundario}>{String(inicioFilaAjustado + indiceFila + 1).padStart(anchoNumeracion)}</Text>
+                        </Box>  
+                        {columnasVisibles.map((columna) => (
+                                <Box key={columna} width={anchos[columna]}>
+                                    <Text color={COLORES.titulo}>
+                                        {alinear(formatearValor(fila[columna], numericas[columna]), anchos[columna] - SEPARACION, numericas[columna])}
+                                    </Text>
+                                </Box>
+                        ))}
+                    </Box>
+                ))}
+
+                <Box justifyContent="space-between">
+                    <Atajos lista={atajosTabla} />
+                    <Text color={COLORES.secundario}>
+                        Fila {hayDatos ? filaSeleccionada + 1 : 0} · Columna {hayDatos ? columnaSeleccionada + 1 : 0}
+                    </Text>
                 </Box>
-            ))}
-
-            <Box justifyContent="space-between">
-                <Atajos lista={atajosTabla} />
             </Box>
-
         </Box>    
     );
 
