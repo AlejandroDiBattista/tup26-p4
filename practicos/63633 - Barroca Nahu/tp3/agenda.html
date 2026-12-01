@@ -1,33 +1,615 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+<!DOCTYPE html>
+<html lang="es">
+<head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Agenda</title>
   <style>
-    body { margin: 0; padding: 32px 20px; font: 16px sans-serif; background: #f5f6f4; }
-    main { width: 1104px; max-width: 100%; margin: auto; }
-    h1 { margin: 0 0 24px; }
-    ul { display: grid; grid-template-columns: repeat(3, 360px); justify-content: center; gap: 12px; padding: 0; list-style: none; }
-    li { min-width: 0; padding: 20px; border: 1px solid #d9ded9; border-radius: 16px; background: white; text-align: center; }
-    @media (max-width: 1120px) { ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 700px) { ul { grid-template-columns: 1fr; } }
+    :root {
+      --fondo: #e7ede8;
+      --blanco: #fbfcf7;
+      --texto: #17221c;
+      --muted: #66756b;
+      --borde: #aebbb2;
+      --primario: #203a2b;
+      --primario-hover: #315740;
+      --acento: #f05a3f;
+      --peligro: #aa2732;
+      --sombra: 8px 8px 0 #b7c5ba;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 88% 8%, rgba(240, 90, 63, 0.12), transparent 180px),
+        var(--fondo);
+      color: var(--texto);
+      font: 15px/1.4 "Arial Narrow", "Aptos", sans-serif;
+    }
+
+    button, input { font: inherit; }
+
+    main {
+      width: min(1180px, calc(100% - 48px));
+      margin: 24px auto 48px;
+    }
+
+    .agenda-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 24px;
+      padding: 18px 22px;
+      border: 2px solid var(--texto);
+      background: var(--texto);
+      color: #f7faf5;
+
+      & h1 {
+        margin: 0;
+        font-size: clamp(30px, 5vw, 48px);
+        font-family: Impact, "Arial Black", sans-serif;
+        font-weight: 400;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      & .acciones {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+    }
+
+    .buscar {
+      width: 280px;
+      height: 44px;
+      padding: 0 14px;
+      border: 2px solid #a7b8ad;
+      border-radius: 4px;
+      background: var(--blanco);
+      color: var(--texto);
+      outline: none;
+
+      &:focus {
+        border-color: var(--acento);
+        box-shadow: 4px 4px 0 var(--acento);
+      }
+    }
+
+    .boton {
+      min-height: 42px;
+      border: 2px solid var(--texto);
+      border-radius: 4px;
+      padding: 9px 16px;
+      background: var(--blanco);
+      color: var(--texto);
+      cursor: pointer;
+
+      &:hover { background: #edf2ed; }
+      &:focus-visible {
+        outline: 3px solid var(--acento);
+        outline-offset: 2px;
+      }
+    }
+
+    .boton-primario {
+      border-color: var(--acento);
+      background: var(--acento);
+      color: #fff;
+      border-radius: 4px;
+      padding-inline: 20px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+
+      &:hover { background: #d94831; }
+    }
+
+    .agenda-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .agenda-card {
+      position: relative;
+      min-height: 154px;
+      padding: 18px 92px 16px 20px;
+      border: 2px solid var(--texto);
+      border-radius: 0;
+      background: var(--blanco);
+      box-shadow: 5px 5px 0 #c4cec6;
+      cursor: pointer;
+
+      &:hover { box-shadow: var(--sombra); }
+
+      &:focus-visible {
+        outline: 3px solid var(--acento);
+        outline-offset: 3px;
+      }
+
+      & header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        padding-right: 34px;
+      }
+
+      & h2 {
+        margin: 0 0 5px;
+        font-family: "Arial Black", "Aptos Display", sans-serif;
+        font-size: 22px;
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+
+        & span {
+          margin-left: 7px;
+          font-family: "Arial Narrow", "Aptos", sans-serif;
+          font-size: 14px;
+          font-weight: 400;
+          color: var(--muted);
+        }
+      }
+    }
+
+    .favorito {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 44px;
+      height: 44px;
+      border: 2px solid var(--borde);
+      background: #f1f4ef;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 25px;
+      line-height: 1;
+      border-radius: 50%;
+
+      &.activo { color: var(--acento); }
+
+      &:focus-visible {
+        outline: 2px solid var(--acento);
+        border-radius: 8px;
+      }
+    }
+
+    .agenda-card address {
+      margin-top: 24px;
+      font-style: normal;
+
+      & strong {
+        display: block;
+        margin-bottom: 7px;
+        font-size: 15px;
+      }
+
+      & a {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 14px;
+      }
+    }
+
+    .datos-secundarios {
+      position: absolute;
+      right: 18px;
+      bottom: 14px;
+      margin: 0;
+      padding: 5px 8px;
+      border: 1px solid var(--borde);
+      background: #edf2ed;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.02em;
+    }
+
+    .sin-resultados {
+      grid-column: 1 / -1;
+      margin: 40px 0;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    dialog {
+      width: min(520px, calc(100% - 30px));
+      border: 3px solid var(--texto);
+      border-radius: 0;
+      padding: 0;
+      background: var(--blanco);
+      color: var(--texto);
+      box-shadow: 12px 12px 0 var(--acento);
+
+      &::backdrop {
+        background: rgba(23, 34, 28, 0.72);
+        backdrop-filter: grayscale(1);
+      }
+
+      & form { margin: 0; }
+    }
+
+    .dialogo-header {
+      padding: 22px 24px 16px;
+      border-bottom: 3px solid var(--texto);
+      background: #edf2ed;
+
+      & h2 {
+        margin: 0 0 4px;
+        font-size: 24px;
+        font-family: "Arial Black", "Aptos Display", sans-serif;
+        text-transform: uppercase;
+      }
+
+      & p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+    }
+
+    .formulario-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 20px 24px 18px;
+
+      & label {
+        display: grid;
+        gap: 7px;
+        color: var(--texto);
+        font-size: 13px;
+        font-weight: 800;
+        text-transform: uppercase;
+      }
+
+      & input {
+        width: 100%;
+        height: 46px;
+        border: 2px solid var(--borde);
+        border-radius: 2px;
+        padding: 0 12px;
+        color: var(--texto);
+        outline: none;
+
+        &:focus {
+          border-color: var(--acento);
+          box-shadow: 3px 3px 0 var(--acento);
+        }
+      }
+    }
+
+    .mensaje-error {
+      grid-column: 1 / -1;
+      min-height: 18px;
+      margin: 0;
+      color: var(--peligro);
+      font-size: 13px;
+    }
+
+    .dialogo-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 14px 24px;
+      border-top: 2px solid var(--texto);
+
+      & .eliminar {
+        margin-right: auto;
+        border-color: #ead1d1;
+        color: var(--peligro);
+      }
+    }
+
+    @media (max-width: 980px) {
+      .agenda-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 620px) {
+      main { width: min(100% - 24px, 1120px); margin-top: 22px; }
+      .agenda-header { align-items: stretch; flex-direction: column; }
+      .agenda-header .acciones { width: 100%; }
+      .buscar { width: 100%; flex: 1; }
+      .agenda-grid { grid-template-columns: 1fr; }
+      .formulario-grid { grid-template-columns: 1fr; }
+      .mensaje-error { grid-column: 1; }
+      dialog { border-radius: 18px; }
+    }
   </style>
 </head>
 <body>
   <main id="app"></main>
 
   <script type="module">
-    import { html, reactive, watch } from 'https://esm.sh/@arrow-js/core'
-    import alumnos from './alumnos.json' with { type: 'json' }
+    import { html, reactive } from 'https://esm.sh/@arrow-js/core';
 
-    const app = document.getElementById('app')
+    const CLAVE = 'tp3-agenda-alumnos';
+    const app = document.getElementById('app');
+
+    const estado = reactive({
+      alumnos: [],
+      busqueda: '',
+      cargando: true,
+      editandoId: null,
+      formulario: {
+        apellido: '',
+        nombre: '',
+        legajo: '',
+        comision: '',
+        telefono: '',
+        github: ''
+      },
+      error: ''
+    });
+
+    function compararTexto(a, b) {
+      return a.localeCompare(b, 'es', { sensitivity: 'base' });
+    }
+
+    function alumnosVisibles() {
+      const texto = estado.busqueda.trim().toLocaleLowerCase('es');
+
+      return estado.alumnos
+        .filter(alumno => {
+          if (!texto) return true;
+          return [
+            alumno.apellido,
+            alumno.nombre,
+            alumno.legajo,
+            alumno.comision,
+            alumno.telefono,
+            alumno.github
+          ].some(valor => String(valor).toLocaleLowerCase('es').includes(texto));
+        })
+        .sort((a, b) => {
+          if (a.favorito !== b.favorito) return a.favorito ? -1 : 1;
+          const porApellido = compararTexto(a.apellido, b.apellido);
+          return porApellido || compararTexto(a.nombre, b.nombre);
+        });
+    }
+
+    function guardarAlumnos() {
+      localStorage.setItem(CLAVE, JSON.stringify(estado.alumnos));
+    }
+
+    function alternarFavorito(id) {
+      const alumno = estado.alumnos.find(item => item.id === id);
+      if (!alumno) return;
+      alumno.favorito = !alumno.favorito;
+      estado.alumnos = [...estado.alumnos];
+      guardarAlumnos();
+    }
+
+    function limpiarFormulario() {
+      estado.formulario.apellido = '';
+      estado.formulario.nombre = '';
+      estado.formulario.legajo = '';
+      estado.formulario.comision = '';
+      estado.formulario.telefono = '';
+      estado.formulario.github = '';
+      estado.error = '';
+    }
+
+    function abrirAgregar() {
+      estado.editandoId = null;
+      limpiarFormulario();
+      const dialogo = document.querySelector('dialog');
+      dialogo.showModal();
+      requestAnimationFrame(() => document.querySelector('#apellido')?.focus());
+    }
+
+    function abrirEditar(id) {
+      const alumno = estado.alumnos.find(item => item.id === id);
+      if (!alumno) return;
+      estado.editandoId = id;
+      estado.formulario.apellido = alumno.apellido;
+      estado.formulario.nombre = alumno.nombre;
+      estado.formulario.legajo = alumno.legajo;
+      estado.formulario.comision = alumno.comision;
+      estado.formulario.telefono = alumno.telefono;
+      estado.formulario.github = alumno.github;
+      estado.error = '';
+      const dialogo = document.querySelector('dialog');
+      dialogo.showModal();
+      requestAnimationFrame(() => document.querySelector('#apellido')?.focus());
+    }
+
+    function cancelarEdicion() {
+      document.querySelector('dialog')?.close();
+      estado.editandoId = null;
+      limpiarFormulario();
+    }
+
+    function eliminarAlumno() {
+      if (estado.editandoId === null) return;
+      estado.alumnos = estado.alumnos.filter(item => item.id !== estado.editandoId);
+      guardarAlumnos();
+      cancelarEdicion();
+    }
+
+    function siguienteId() {
+      return estado.alumnos.reduce((maximo, alumno) => Math.max(maximo, Number(alumno.id) || 0), 0) + 1;
+    }
+
+    function guardarAlumno(evento) {
+      evento.preventDefault();
+      const datos = Object.fromEntries(
+        Object.entries(estado.formulario).map(([campo, valor]) => [campo, String(valor).trim()])
+      );
+
+      if (Object.values(datos).some(valor => !valor)) {
+        estado.error = 'Completá todos los campos.';
+        return;
+      }
+
+      if (estado.editandoId === null) {
+        estado.alumnos = [
+          ...estado.alumnos,
+          { id: siguienteId(), ...datos, favorito: false }
+        ];
+      } else {
+        const indice = estado.alumnos.findIndex(item => item.id === estado.editandoId);
+        if (indice >= 0) {
+          estado.alumnos[indice] = {
+            ...estado.alumnos[indice],
+            ...datos
+          };
+        }
+      }
+
+      guardarAlumnos();
+      cancelarEdicion();
+    }
+
+    function tecladoTarjeta(evento, id) {
+      if (evento.target !== evento.currentTarget) return;
+      if (evento.key === 'Enter') {
+        evento.preventDefault();
+        abrirEditar(id);
+      }
+      if (evento.key === ' ') {
+        evento.preventDefault();
+        alternarFavorito(id);
+      }
+    }
+
+    function vistaAlumno(alumno) {
+      return html`
+        <li>
+          <article
+            class="agenda-card"
+            tabindex="0"
+            @click="${() => abrirEditar(alumno.id)}"
+            @keydown="${evento => tecladoTarjeta(evento, alumno.id)}"
+          >
+            <button type="button" class="${alumno.favorito ? 'favorito activo' : 'favorito'}"
+              aria-label="${alumno.favorito ? 'Quitar de favoritos' : 'Marcar como favorito'}"
+              aria-pressed="${String(alumno.favorito)}"
+              @click="${evento => { evento.stopPropagation(); alternarFavorito(alumno.id); }}"
+            >${alumno.favorito ? '★' : '☆'}</button>
+            <h2>${alumno.apellido} ${alumno.nombre}</h2>
+            <address>
+              ${alumno.telefono}<br>@${alumno.github}
+            </address>
+            <div class="datos-secundarios">${alumno.comision} · ${alumno.legajo}</div>
+          </article>
+        </li>
+      `;
+    }
+
+    async function cargarAlumnos() {
+      const guardados = localStorage.getItem(CLAVE);
+      if (guardados) {
+        try {
+          estado.alumnos = JSON.parse(guardados);
+          estado.cargando = false;
+          return;
+        } catch {
+          localStorage.removeItem(CLAVE);
+        }
+      }
+
+      try {
+        const respuesta = await fetch('./alumnos.json');
+        if (!respuesta.ok) throw new Error('No se pudo cargar alumnos.json');
+        estado.alumnos = await respuesta.json();
+        guardarAlumnos();
+      } catch (error) {
+        estado.error = 'No se pudieron cargar los datos iniciales.';
+        estado.alumnos = [];
+      } finally {
+        estado.cargando = false;
+      }
+    }
+
     html`
-      <h1>Alumnos</h1>
-      <ul>
-        ${alumnos.map(a => html`<li>${a.nombre} <b>${a.apellido}</b></li>`)}
-      </ul>
-    `(app)
+      <header class="agenda-header">
+        <h1>Agenda</h1>
+        <div class="acciones">
+          <input
+            class="buscar"
+            type="search"
+            placeholder="Buscar alumno..."
+            aria-label="Buscar alumno"
+            .value="${() => estado.busqueda}"
+            @input="${evento => estado.busqueda = evento.target.value}"
+          >
+          <button class="boton boton-primario" type="button" @click="${abrirAgregar}">
+            + Agregar
+          </button>
+        </div>
+      </header>
+
+      <section aria-label="Listado de alumnos">
+        <p class="sin-resultados" hidden="${() => estado.cargando || alumnosVisibles().length > 0}">
+          ${() => estado.cargando ? 'Cargando alumnos...' : 'No hay alumnos para mostrar'}
+        </p>
+        <ul class="agenda-grid">${() => alumnosVisibles().map(vistaAlumno)}</ul>
+      </section>
+
+      <dialog aria-labelledby="titulo-dialogo">
+        <form @submit="${guardarAlumno}">
+          <header class="dialogo-header">
+            <h2 id="titulo-dialogo">${() => estado.editandoId === null ? 'Agregar alumno' : 'Editar alumno'}</h2>
+            <p>${() => estado.editandoId === null ? 'Ingresá los datos del alumno.' : 'Actualizá los datos del alumno.'}</p>
+          </header>
+
+          <div class="formulario-grid">
+            <label for="apellido">Apellido
+              <input id="apellido" name="apellido" required autocomplete="off"
+                .value="${() => estado.formulario.apellido}"
+                @input="${evento => estado.formulario.apellido = evento.target.value}">
+            </label>
+            <label for="nombre">Nombre
+              <input id="nombre" name="nombre" required autocomplete="off"
+                .value="${() => estado.formulario.nombre}"
+                @input="${evento => estado.formulario.nombre = evento.target.value}">
+            </label>
+            <label for="legajo">Legajo
+              <input id="legajo" name="legajo" required autocomplete="off"
+                .value="${() => estado.formulario.legajo}"
+                @input="${evento => estado.formulario.legajo = evento.target.value}">
+            </label>
+            <label for="comision">Comisión
+              <input id="comision" name="comision" required autocomplete="off"
+                .value="${() => estado.formulario.comision}"
+                @input="${evento => estado.formulario.comision = evento.target.value}">
+            </label>
+            <label for="telefono">Teléfono
+              <input id="telefono" name="telefono" required autocomplete="off"
+                .value="${() => estado.formulario.telefono}"
+                @input="${evento => estado.formulario.telefono = evento.target.value}">
+            </label>
+            <label for="github">GitHub
+              <input id="github" name="github" required autocomplete="off"
+                .value="${() => estado.formulario.github}"
+                @input="${evento => estado.formulario.github = evento.target.value}">
+            </label>
+            <p class="mensaje-error">${() => estado.error}</p>
+          </div>
+
+          <footer class="dialogo-footer">
+            ${() => estado.editandoId === null
+              ? ''
+              : html`<button class="boton eliminar" type="button" @click="${eliminarAlumno}">Eliminar</button>`}
+            <button class="boton boton-primario" type="submit">Guardar</button>
+            <button class="boton" type="button" @click="${cancelarEdicion}">Cancelar</button>
+          </footer>
+        </form>
+      </dialog>
+    `(app);
+
+    cargarAlumnos();
   </script>
 </body>
 </html>
