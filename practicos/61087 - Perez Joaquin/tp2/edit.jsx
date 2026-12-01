@@ -1,5 +1,3 @@
-#!/usr/bin/env -S node --import tsx
-
 import React, {useMemo, useState} from 'react';
 import {render, Box, Text, useInput, useApp} from 'ink';
 import {readFile, writeFile} from 'node:fs/promises';
@@ -10,16 +8,22 @@ const COLUMNAS = process.stdout.columns || 80;
 const FILAS    = process.stdout.rows || 24;
 
 const COLORES = {
-    fondo:     '#161310',
-    borde:     '#726b61',
-    titulo:    '#ede7db',
-    secundario:'#ada79e',
-    acento:    '#edbb64',
+    fondo:          '#161310',
+    borde:          '#726b61',
+    titulo:         '#ede7db',
+    secundario:     '#ada79e',
+    acento:         '#edbb64',
+    error:          '#e5484d',
+    resaltado:      '#000000',
+    seleccionFondo: '#e5e5e5',
+    seleccionTexto: '#6b6b6b',
 };
 
 const ANCHO_MAXIMO_COLUMNA = 30;
 const SEPARACION = 10;
-const LINEAS_FIJAS = 7;
+const SEPARACION_NUMERACION = 2;
+
+const LINEAS_FIJAS = 9;
 const FILAS_VISIBLES = Math.max(1, FILAS - LINEAS_FIJAS);
 
 function parsearCsv(texto) {
@@ -109,6 +113,12 @@ function limitar(valor, minimo, maximo) {
     return Math.max(minimo, Math.min(valor, maximo));
 }
 
+function ajustarInicioFila(inicio, seleccion, visibles) {
+    if (seleccion < inicio) return seleccion;
+    if (seleccion >= inicio + visibles) return seleccion - visibles + 1;
+    return inicio;
+}
+
 function calcularFinColumnas(anchos, inicio, disponible) {
     let fin = inicio;
     let usado = 0;
@@ -117,12 +127,6 @@ function calcularFinColumnas(anchos, inicio, disponible) {
         fin++;
     }
     return fin;
-}
-
-function ajustarInicioFila(inicio, seleccion, visibles) {
-    if (seleccion < inicio) return seleccion;
-    if (seleccion >= inicio + visibles) return seleccion - visibles + 1;
-    return inicio;
 }
 
 function ajustarInicioColumna(inicio, seleccion, anchos, disponible) {
@@ -143,27 +147,41 @@ function ordenarFilas(filas, columna, ascendente) {
     return [...filas].sort((a, b) => ascendente ? comparar(a, b) : comparar(b, a));
 }
 
+async function guardarCsv(ruta, cabecera, filas) {
+    const texto = [cabecera, ...filas].map((fila) => fila.join(',')).join('\n') + '\n';
+    try {
+        await writeFile(ruta, texto, 'utf8');
+    } catch (error) {
+        throw new Error(`No se pudo guardar "${ruta}": ${error.message}`);
+    }
+}
 
+const ETIQUETAS_MODO = {
+    abrir:   'Abrir',
+    guardar: 'Guardar',
+};
 
-
-function App({datosIniciales}) {
+function App({datosIniciales, mensajeInicial}) {
     const {exit} = useApp();
 
-    const [archivo] = useState(datosIniciales.ruta);
-    const [cabecera] = useState(datosIniciales.cabecera);
-    const [filas,setFilas] = useState(datosIniciales.filas);
-    
+    const [archivo, setArchivo] = useState(datosIniciales?.ruta ?? '');
+    const [cabecera, setCabecera] = useState(datosIniciales?.cabecera ?? []);
+    const [filas, setFilas] = useState(datosIniciales?.filas ?? []);
+
     const [filaSeleccionada, setFilaSeleccionada] = useState(0);
     const [columnaSeleccionada, setColumnaSeleccionada] = useState(0);
     const [inicioFila, setInicioFila] = useState(0);
     const [inicioColumna, setInicioColumna] = useState(0);
+
+    const [modo, setModo] = useState(datosIniciales ? 'tabla' : 'abrir');
+    const [mensaje, setMensaje] = useState(mensajeInicial ?? null);
 
     const hayDatos = cabecera.length > 0;
 
     const numericas = useMemo(() => detectarColumnasNumericas(cabecera, filas), [cabecera, filas]);
     const anchos = useMemo(() => calcularAnchos(cabecera, filas, numericas), [cabecera, filas, numericas]);
     const anchoNumeracion = String(Math.max(filas.length, 1)).length;
-    const anchoDisponible = Math.max(1, COLUMNAS - 4 - (anchoNumeracion + SEPARACION));
+    const anchoDisponible = Math.max(1, COLUMNAS - 4 - (anchoNumeracion + SEPARACION_NUMERACION));
 
     const inicioFilaAjustado = ajustarInicioFila(inicioFila, filaSeleccionada, FILAS_VISIBLES);
     if (inicioFilaAjustado !== inicioFila) setInicioFila(inicioFilaAjustado);
@@ -176,7 +194,6 @@ function App({datosIniciales}) {
     for (let columna = inicioColumnaAjustado; columna < finColumna; columna++) {
         columnasVisibles.push(columna);
     }
-
     const filasVisibles = filas.slice(inicioFilaAjustado, inicioFilaAjustado + FILAS_VISIBLES);
 
     const valorSeleccionado = filas[filaSeleccionada]?.[columnaSeleccionada] ?? '';
@@ -191,7 +208,61 @@ function App({datosIniciales}) {
         setFilas(ordenarFilas(filas, columnaSeleccionada, ascendente));
     }
 
+    async function abrirArchivo(nombre) {
+        const ruta = nombre.trim();
+        if (ruta === '') {
+            setMensaje({texto: 'Ingresá el nombre del archivo', error: true});
+            return;
+        }
+        try {
+            const datos = await cargarCsv(ruta);
+            setArchivo(datos.ruta);
+            setCabecera(datos.cabecera);
+            setFilas(datos.filas);
+            setFilaSeleccionada(0);
+            setColumnaSeleccionada(0);
+            setInicioFila(0);
+            setInicioColumna(0);
+            setMensaje(null);
+            setModo('tabla');
+        } catch (error) {
+            setMensaje({texto: error.message, error: true});
+        }
+    }
+
+    async function guardarArchivo(nombre) {
+        const ruta = nombre.trim();
+        if (ruta === '') {
+            setMensaje({texto: 'Ingresá el nombre del archivo', error: true});
+            return;
+        }
+        try {
+            await guardarCsv(ruta, cabecera, filas);
+            setArchivo(ruta);
+            setMensaje({texto: `Guardado en ${basename(ruta)}`, error: false});
+            setModo('tabla');
+        } catch (error) {
+            setMensaje({texto: error.message, error: true});
+        }
+    }
+
+    function cancelar() {
+        if (modo === 'abrir' && !hayDatos) {
+            exit();
+            return;
+        }
+        setMensaje(null);
+        setModo('tabla');
+    }
+
     useInput((entrada, tecla) => {
+        if (modo !== 'tabla') {
+            if (tecla.escape) cancelar();
+            return;
+        }
+
+        setMensaje(null);
+
         if (tecla.escape) {
             exit();
         } else if (tecla.upArrow) {
@@ -210,20 +281,23 @@ function App({datosIniciales}) {
             ordenar(true);
         } else if (entrada === '>') {
             ordenar(false);
+        } else if (entrada.toLowerCase() === 'a') {
+            setModo('abrir');
+        } else if (entrada.toLowerCase() === 'g' && hayDatos) {
+            setModo('guardar');
         }
-
     });
 
+    const accionesPrompt = {abrir: abrirArchivo, guardar: guardarArchivo};
+    const valoresPrompt  = {abrir: '', guardar: archivo};
+    const atajosPrompt   = {
+        abrir:   [['Enter', 'abrir'],   ['Esc', 'cancelar']],
+        guardar: [['Enter', 'guardar'], ['Esc', 'cancelar']],
+    };
+
     const atajosTabla = [
-        ['<', 'ascendente'], ['>', 'descendente'],['Esc', 'salir']
+        ['A', 'abrir'], ['G', 'guardar'], ['<', 'ascendente'], ['>', 'descendente'], ['Esc', 'salir'],
     ];
-
-    useInput((entrada, key) => {
-        if (key.escape) {
-            exit();
-        }
-    })
-
 
     return (
         <Box
@@ -240,70 +314,109 @@ function App({datosIniciales}) {
                 <Text color={COLORES.secundario}>{filas.length} filas · {cabecera.length} columnas</Text>
             </Box>
 
-                        <Box marginTop={1}>
-                <Text color={COLORES.secundario}>
-                    Valor › <Text color={COLORES.titulo}>{valorSeleccionado}</Text>
-                </Text>
+            <Box marginTop={1} justifyContent="space-between">
+                {modo === 'tabla' ? (
+                    <Text color={COLORES.secundario}>
+                        Valor › <Text color={COLORES.titulo}>{valorSeleccionado}</Text>
+                    </Text>
+                ) : (
+                    <Box flexGrow={1}>
+                        <Text bold color={COLORES.acento}>{ETIQUETAS_MODO[modo]} › </Text>
+                        <TextInput
+                            key={modo}
+                            defaultValue={valoresPrompt[modo]}
+                            onSubmit={accionesPrompt[modo]}
+                        />
+                    </Box>
+                )}
+                {mensaje && (
+                    <Box flexShrink={0} marginLeft={2}>
+                        <Text color={mensaje.error ? COLORES.error : COLORES.acento}>{mensaje.texto}</Text>
+                    </Box>
+                )}
             </Box>
 
             <Box flexDirection="column" flexGrow={1} marginTop={1}>
                 <Box>
-                    <Box width={anchoNumeracion + SEPARACION}>
+                    <Box width={anchoNumeracion + SEPARACION_NUMERACION}>
                         <Text bold color={COLORES.secundario}>{'#'.padStart(anchoNumeracion)}</Text>
                     </Box>
+                    {columnasVisibles.map((columna) => {
+                        const seleccionada = columna === columnaSeleccionada;
+                        return (
+                            <Box key={columna} width={anchos[columna]}>
+                                <Text
+                                    bold
+                                    color={seleccionada ? COLORES.acento : COLORES.secundario}
+                                    backgroundColor={seleccionada ? COLORES.resaltado : undefined}
+                                >
+                                    {alinear(cabecera[columna].toUpperCase(), anchos[columna] - SEPARACION, numericas[columna])}
+                                </Text>
+                            </Box>
+                        );
+                    })}
+                </Box>
 
-                    {columnasVisibles.map((columna) => (
-                        <Box key={columna} width={anchos[columna]}>
-                            <Text bold color={COLORES.secundario}>
-                                {alinear(cabecera[columna].toUpperCase(), anchos[columna] - SEPARACION, numericas[columna])}
-                            </Text>
+                {filasVisibles.map((fila, desplazamiento) => {
+                    const indiceFila = inicioFilaAjustado + desplazamiento;
+                    const filaActual = indiceFila === filaSeleccionada;
+                    return (
+                        <Box key={indiceFila}>
+                            <Box width={anchoNumeracion + SEPARACION_NUMERACION}>
+                                <Text
+                                    bold={filaActual}
+                                    color={filaActual ? COLORES.acento : COLORES.titulo}
+                                    backgroundColor={filaActual ? COLORES.resaltado : undefined}
+                                >
+                                    {String(indiceFila + 1).padStart(anchoNumeracion)}
+                                </Text>
+                            </Box>
+                            {columnasVisibles.map((columna) => {
+                                const celdaActual = filaActual && columna === columnaSeleccionada;
+                                const texto = alinear(
+                                    formatearValor(fila[columna], numericas[columna]),
+                                    anchos[columna] - SEPARACION,
+                                    numericas[columna],
+                                );
+                                return (
+                                    <Box key={columna} width={anchos[columna]}>
+                                        <Text
+                                            bold={celdaActual}
+                                            color={celdaActual ? COLORES.seleccionTexto : COLORES.titulo}
+                                            backgroundColor={celdaActual ? COLORES.seleccionFondo : undefined}
+                                        >
+                                            {texto}
+                                        </Text>
+                                    </Box>
+                                );
+                            })}
                         </Box>
-                    ))}
-                </Box>
-            
-
-                {filasVisibles.map((fila, indiceFila) =>(
-                    <Box key={indiceFila}>
-                        <Box width={anchoNumeracion + SEPARACION}>
-                            <Text color={COLORES.secundario}>{String(inicioFilaAjustado + indiceFila + 1).padStart(anchoNumeracion)}</Text>
-                        </Box>  
-                        {columnasVisibles.map((columna) => (
-                                <Box key={columna} width={anchos[columna]}>
-                                    <Text color={COLORES.titulo}>
-                                        {alinear(formatearValor(fila[columna], numericas[columna]), anchos[columna] - SEPARACION, numericas[columna])}
-                                    </Text>
-                                </Box>
-                        ))}
-                    </Box>
-                ))}
-
-                <Box justifyContent="space-between">
-                    <Atajos lista={atajosTabla} />
-                    <Text color={COLORES.secundario}>
-                        Fila {hayDatos ? filaSeleccionada + 1 : 0} · Columna {hayDatos ? columnaSeleccionada + 1 : 0}
-                    </Text>
-                </Box>
+                    );
+                })}
             </Box>
-        </Box>    
-    );
 
+            <Box justifyContent="space-between">
+                <Atajos lista={modo === 'tabla' ? atajosTabla : atajosPrompt[modo]} />
+                <Text color={COLORES.secundario}>
+                    Fila {hayDatos ? filaSeleccionada + 1 : 0} · Columna {hayDatos ? columnaSeleccionada + 1 : 0}
+                </Text>
+            </Box>
+        </Box>
+    );
 }
 
 const rutaArgumento = process.argv[2];
+let datosIniciales = null;
+let mensajeInicial = null;
 
-if (!rutaArgumento) {
-    console.error('Uso: edit <archivo.csv>');
-    process.exit(1);
+if (rutaArgumento) {
+    try {
+        datosIniciales = await cargarCsv(rutaArgumento);
+    } catch (error) {
+        mensajeInicial = {texto: error.message, error: true};
+    }
 }
 
-let datosIniciales;
-try {
-    datosIniciales = await cargarCsv(rutaArgumento);
-} catch (error) {
-    console.error(error.message);
-    process.exit(1);
-}
-
-const app = render(<App datosIniciales={datosIniciales}/>);
+const app = render(<App datosIniciales={datosIniciales} mensajeInicial={mensajeInicial} />);
 await app.waitUntilExit();
 console.clear();
