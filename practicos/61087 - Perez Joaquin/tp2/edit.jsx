@@ -133,12 +133,25 @@ function ajustarInicioColumna(inicio, seleccion, anchos, disponible) {
     return inicio;
 }
 
+function ordenarFilas(filas, columna, ascendente) {
+    const numerica = filas.every((fila) => esNumero(fila[columna]));
+
+    const comparar = (a, b) => numerica
+        ? Number(a[columna]) - Number(b[columna])
+        : a[columna].localeCompare(b[columna], 'es', {sensitivity: 'base'});
+
+    return [...filas].sort((a, b) => ascendente ? comparar(a, b) : comparar(b, a));
+}
+
+
+
+
 function App({datosIniciales}) {
     const {exit} = useApp();
 
     const [archivo] = useState(datosIniciales.ruta);
     const [cabecera] = useState(datosIniciales.cabecera);
-    const [filas] = useState(datosIniciales.filas);
+    const [filas,setFilas] = useState(datosIniciales.filas);
     
     const [filaSeleccionada, setFilaSeleccionada] = useState(0);
     const [columnaSeleccionada, setColumnaSeleccionada] = useState(0);
@@ -173,10 +186,14 @@ function App({datosIniciales}) {
         setColumnaSeleccionada(limitar(columnaSeleccionada + deltaColumna, 0, cabecera.length - 1));
     }
 
+    function ordenar(ascendente) {
+        if (filas.length === 0) return;
+        setFilas(ordenarFilas(filas, columnaSeleccionada, ascendente));
+    }
+
     useInput((entrada, tecla) => {
         if (tecla.escape) {
             exit();
-        // [PARTE 2] navegación
         } else if (tecla.upArrow) {
             moverSeleccion(-1, 0);
         } else if (tecla.downArrow) {
@@ -189,8 +206,17 @@ function App({datosIniciales}) {
             moverSeleccion(-FILAS_VISIBLES, 0);
         } else if (tecla.pageDown) {
             moverSeleccion(FILAS_VISIBLES, 0);
+        } else if (entrada === '<') {
+            ordenar(true);
+        } else if (entrada === '>') {
+            ordenar(false);
         }
+
     });
+
+    const atajosTabla = [
+        ['<', 'ascendente'], ['>', 'descendente'],['Esc', 'salir']
+    ];
 
     useInput((entrada, key) => {
         if (key.escape) {
@@ -198,9 +224,6 @@ function App({datosIniciales}) {
         }
     })
 
-    const atajosTabla = [
-        ['Esc', 'salir']
-    ];
 
     return (
         <Box
