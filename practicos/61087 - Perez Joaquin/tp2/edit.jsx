@@ -1,3 +1,5 @@
+#!/usr/bin/env -S node --import tsx
+
 import React, {useMemo, useState} from 'react';
 import {render, Box, Text, useInput, useApp} from 'ink';
 import {readFile, writeFile} from 'node:fs/promises';
@@ -159,6 +161,7 @@ async function guardarCsv(ruta, cabecera, filas) {
 const ETIQUETAS_MODO = {
     abrir:   'Abrir',
     guardar: 'Guardar',
+    editar:  'Editar',
 };
 
 function App({datosIniciales, mensajeInicial}) {
@@ -246,6 +249,20 @@ function App({datosIniciales, mensajeInicial}) {
         }
     }
 
+    function confirmarEdicion(valor) {
+        if (valor.includes(',')) {
+            setMensaje({texto: 'El valor no puede contener comas', error: true});
+            return;
+        }
+        setFilas(filas.map((fila, indiceFila) =>
+            indiceFila === filaSeleccionada
+                ? fila.map((celda, indiceColumna) => indiceColumna === columnaSeleccionada ? valor : celda)
+                : fila
+        ));
+        setMensaje(null);
+        setModo('tabla');
+    }
+
     function cancelar() {
         if (modo === 'abrir' && !hayDatos) {
             exit();
@@ -285,18 +302,22 @@ function App({datosIniciales, mensajeInicial}) {
             setModo('abrir');
         } else if (entrada.toLowerCase() === 'g' && hayDatos) {
             setModo('guardar');
+        } else if (tecla.return && filas.length > 0) {
+            setModo('editar');
         }
     });
 
-    const accionesPrompt = {abrir: abrirArchivo, guardar: guardarArchivo};
-    const valoresPrompt  = {abrir: '', guardar: archivo};
+    const accionesPrompt = {abrir: abrirArchivo, guardar: guardarArchivo, editar: confirmarEdicion};
+    const valoresPrompt  = {abrir: '', guardar: archivo, editar: valorSeleccionado};
     const atajosPrompt   = {
         abrir:   [['Enter', 'abrir'],   ['Esc', 'cancelar']],
         guardar: [['Enter', 'guardar'], ['Esc', 'cancelar']],
+        editar:  [['Enter', 'aceptar'], ['Esc', 'cancelar']],
     };
 
     const atajosTabla = [
-        ['A', 'abrir'], ['G', 'guardar'], ['<', 'ascendente'], ['>', 'descendente'], ['Esc', 'salir'],
+        ['A', 'abrir'], ['G', 'guardar'], ['Enter', 'editar'],
+        ['<', 'ascendente'], ['>', 'descendente'], ['Esc', 'salir'],
     ];
 
     return (
