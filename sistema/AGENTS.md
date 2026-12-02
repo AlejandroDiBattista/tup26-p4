@@ -106,6 +106,8 @@ call over one call per student.
 
 ### Conventions
 
+- En Alumnos y Trabajos, `g1`, `g10`, etc. seleccionan el grupo exacto y `sg`
+  selecciona alumnos sin grupo, dentro de la comisión filtrada.
 - Every practical starts as `pendiente`; other states are `error`, `falla` and
   `presentado`.
 - `upsert-student` accepts optional `esColaborador`. Setting it to `false`

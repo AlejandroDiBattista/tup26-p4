@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { parseStudentGroupSearch } from "@/lib/student-group-search";
 import { cn } from "@/lib/utils";
 import type { ResultadoBajarTp } from "../../../server/agenda/bajar-tp";
 
@@ -50,6 +51,7 @@ interface WorkRow {
   legajo: string;
   apellido: string;
   nombre: string;
+  grupo: number | null;
   course: Course;
   cells: Array<{
     assessmentId: string;
@@ -169,11 +171,13 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
       ? { action: "agenda.checkTp2", pending: "agenda.checkingTp2", hint: "agenda.checkTp2Hint", done: "agenda.tp2Checked" }
       : { action: "agenda.checkTp1", pending: "agenda.checkingTp1", hint: "agenda.checkTp1Hint", done: "agenda.tp1Checked" };
   const visibleRows = useMemo(() => {
+    const group = parseStudentGroupSearch(studentQuery);
     const terms = normalizeStudentSearch(studentQuery)
       .split(/[^\p{L}\p{N}]+/u)
       .filter(Boolean);
     return rows.filter((row) => {
       if (courseFilter !== "all" && row.course.id !== courseFilter) return false;
+      if (group !== undefined) return row.grupo === group;
       const student = normalizeStudentSearch(`${row.legajo} ${row.apellido} ${row.nombre}`);
       return terms.every((term) => student.includes(term));
     });

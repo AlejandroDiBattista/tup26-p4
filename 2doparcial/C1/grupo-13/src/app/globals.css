@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "DM Sans Variable", "Segoe UI", sans-serif;
+  --font-display: "Playfair Display Variable", Georgia, serif;
+  --color-background: #f8f1e7;
+  --color-foreground: #302320;
+  --color-card: #fffaf2;
+  --color-card-foreground: #302320;
+  --color-primary: #642541;
+  --color-primary-foreground: #fffaf2;
+  --color-muted: #f0e5db;
+  --color-muted-foreground: #6c5554;
+  --color-border: #ddccbe;
+  --color-ring: #8a4a63;
+  --color-destructive: #a1323c;
+  --color-wine: #45172e;
+  --color-wine-dark: #331022;
+  --color-rose-paper: #ead2d6;
+  --color-gold-ink: #e6b985;
+  --color-olive-ink: #294b42;
+}
+
+@layer base {
+  html { color-scheme: light; }
+  body { @apply bg-background text-foreground antialiased; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
+  button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+  ::selection { @apply bg-rose-paper text-wine; }
+}
+
+@media screen {
+  .contenido-ventana > * { flex-shrink: 0; }
+}
+
+@media screen and (min-width: 1024px) and (min-height: 640px) {
+  .contenido-ventana { height: 100%; }
+  .contenido-ventana > .tablero-ventana { flex: 1; min-height: 0; }
+  .tablero-vistas { flex: 1; min-height: 13rem; }
+  .grafico-diario { flex: 1; min-height: 0; height: auto; }
+  .contenido-ventana > .venta-ventana { flex: 1; min-height: 22rem; align-items: stretch; }
+  .venta-lineas, .venta-productos { min-height: 0; }
+  .venta-lineas > :first-child { flex-shrink: 0; }
+  .venta-productos { flex: 1; }
+  .venta-productos > [data-tabla], .venta-pago { min-height: 0; overflow: auto; }
+  .venta-productos > [data-estado-vacio] {
+    min-height: 0;
+    padding-block: 0.5rem;
+    border-top: 1px solid var(--color-border);
+  }
+  .venta-productos > [data-estado-vacio] svg { display: none; }
+  .venta-pago { align-self: start; max-height: 100%; }
+  .contenido-ventana > .panel-listado {
+    display: flex;
+    flex: 1 1 0%;
+    min-height: 11rem;
+    flex-direction: column;
+  }
+  .panel-listado > :is([data-tabla], [data-selector-productos]) { min-height: 0; overflow: auto; }
+  .panel-listado > [data-tabla] thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--color-muted);
+  }
+  .panel-listado > :is([data-tabla], [data-selector-productos]) + div { margin-top: auto; }
+}
+
+@media screen and (max-width: 767px) and (max-height: 600px) {
+  .acceso-ventana { grid-template-rows: minmax(0, 1fr); }
+  .acceso-foto { display: none; }
+}
+
+@media print {
+  body { background: white; }
+  .no-print { display: none !important; }
+  .print-area { border: 0; box-shadow: none; max-width: none; margin: 0; }
+  @page { margin: 18mm; }
+}

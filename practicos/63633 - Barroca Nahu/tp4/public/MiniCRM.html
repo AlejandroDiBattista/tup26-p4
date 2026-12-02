@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiniCRM</title>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js"></script>
+  <style>
+    :root {
+      --ink:#171717; --paper:#f4f4f2; --panel:#fbfbfa; --soft:#e7e7e4;
+      --line:#d0d0cb; --muted:#74746f; --charcoal:#292929; --danger:#8b2525;
+    }
+    * { box-sizing:border-box; }
+    html, body, #root { height:100%; width:100%; margin:0; overflow:hidden; }
+    body { font-family:"Trebuchet MS","Segoe UI",sans-serif; background:var(--paper); color:var(--ink); }
+    button,input { font:inherit; }
+    button { cursor:pointer; }
+    .shell { height:100vh; display:flex; flex-direction:column; }
+    .topbar { height:68px; flex:none; background:#181818; color:#fff; display:flex; align-items:center; padding:0 34px; border-bottom:1px solid #000; }
+    .brand { display:flex; align-items:center; gap:13px; }
+    .brand-mark { width:30px; height:30px; border:1px solid #aaa; display:grid; grid-template-columns:repeat(2,1fr); gap:3px; padding:5px; transform:rotate(45deg); }
+    .brand-mark i { background:#ddd; display:block; }
+    .brand h1 { margin:0; font-family:Georgia,"Times New Roman",serif; font-size:25px; letter-spacing:.5px; font-weight:600; }
+    .workspace { flex:1; min-height:0; display:grid; grid-template-columns:340px 1fr; gap:18px; padding:18px; }
+    .panel { min-height:0; background:var(--panel); border:1px solid var(--line); }
+    .master { display:flex; flex-direction:column; }
+    .master-head { padding:20px 20px 14px; border-bottom:1px solid var(--line); }
+    .title-row { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+    .title-row h2 { font-family:Georgia,"Times New Roman",serif; font-size:22px; margin:0; }
+    .btn { min-height:38px; border:1px solid var(--line); background:#fff; color:var(--ink); display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:8px 12px; font-size:13px; font-weight:700; }
+    .btn:hover { background:#ededeb; }
+    .btn-dark { background:var(--charcoal); border-color:var(--charcoal); color:#fff; }
+    .btn-dark:hover { background:#0f0f0f; }
+    .btn-danger { color:var(--danger); border-color:#c69a9a; }
+    .btn-icon { width:38px; padding:0; }
+    .search { position:relative; }
+    .search svg { position:absolute; left:12px; top:11px; color:#777; }
+    .search input { width:100%; height:42px; border:1px solid var(--line); background:#fff; padding:0 12px 0 40px; outline:none; }
+    .search input:focus { border-color:#555; box-shadow:0 0 0 2px #e1e1de; }
+    .client-list { flex:1; overflow-y:auto; }
+    .client-item { width:100%; height:82px; border:0; border-bottom:1px solid #e3e3df; background:transparent; display:flex; align-items:center; gap:12px; text-align:left; padding:12px 18px; color:var(--ink); border-left:4px solid transparent; }
+    .client-item:hover { background:#f1f1ee; }
+    .client-item.active { background:#deded9; border-left-color:#202020; }
+    .avatar { width:46px; height:46px; flex:none; border-radius:50%; border:1px solid #aaa; background:#303030; color:#fff; display:flex; align-items:center; justify-content:center; font-family:Georgia,serif; font-size:15px; }
+    .client-copy { min-width:0; }
+    .client-copy strong { display:block; font-family:Georgia,"Times New Roman",serif; font-size:16px; margin-bottom:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .client-copy span { display:block; color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .detail { display:flex; flex-direction:column; overflow:hidden; }
+    .detail-scroll { flex:1; min-height:0; overflow-y:auto; padding:28px 34px 34px; }
+    .detail-header { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:1px solid var(--line); padding-bottom:18px; }
+    .detail-header h2 { font-family:Georgia,"Times New Roman",serif; font-size:31px; margin:0 0 4px; }
+    .client-id { color:var(--muted); font-size:12px; letter-spacing:1px; }
+    .header-actions { display:flex; gap:8px; }
+    .info-grid { display:grid; grid-template-columns:1fr 1fr; gap:13px 30px; padding:20px 0 22px; }
+    .info-item { display:flex; gap:10px; align-items:flex-start; min-height:36px; color:#454540; font-size:13px; }
+    .info-item svg { flex:none; margin-top:1px; color:#686863; }
+    .subform { border:1px dashed #aaa; background:#f7f7f5; padding:16px; margin-bottom:24px; }
+    .subform h3 { margin:0 0 12px; font-size:13px; text-transform:uppercase; letter-spacing:.8px; }
+    .subform-row { display:grid; grid-template-columns:minmax(220px,1fr) 170px auto; gap:8px; }
+    input { height:40px; border:1px solid var(--line); background:#fff; color:var(--ink); padding:0 11px; outline:none; }
+    input:focus { border-color:#555; box-shadow:0 0 0 2px #e1e1de; }
+    .section { margin-bottom:24px; }
+    .section h3 { font-family:Georgia,"Times New Roman",serif; font-size:18px; margin:0 0 10px; }
+    .activity-box { max-height:210px; overflow-y:auto; border:1px solid var(--line); background:#fff; }
+    .activity-row { min-height:64px; display:grid; grid-template-columns:26px minmax(0,1fr) auto; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid #e3e3df; }
+    .activity-row:last-child { border-bottom:0; }
+    .check { width:20px; height:20px; border:1px solid #777; background:#fff; display:flex; align-items:center; justify-content:center; padding:0; color:#fff; }
+    .check.done { background:#4a4a47; border-color:#4a4a47; cursor:default; }
+    .activity-main strong { display:block; font-family:Georgia,"Times New Roman",serif; font-size:14px; }
+    .activity-main span { display:block; color:var(--muted); font-size:11px; margin-top:5px; }
+    .activity-main .overdue { color:var(--danger); font-weight:700; }
+    .row-actions { display:flex; gap:6px; }
+    .empty { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--muted); text-align:center; }
+    .empty-glyph { width:64px; height:64px; border:1px solid var(--line); display:grid; place-items:center; margin-bottom:14px; transform:rotate(45deg); }
+    .empty-glyph span { transform:rotate(-45deg); font-family:Georgia,serif; font-size:24px; }
+    .form-panel { max-width:660px; }
+    .form-panel h2 { font-family:Georgia,"Times New Roman",serif; font-size:27px; margin:0 0 22px; }
+    .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .form-group { display:flex; flex-direction:column; gap:6px; }
+    .form-group.full { grid-column:1/-1; }
+    .form-group label { font-size:12px; font-weight:700; color:#555550; }
+    .form-group input { width:100%; }
+    .form-actions { display:flex; gap:8px; margin-top:20px; }
+    .empty-list { padding:22px; text-align:center; color:var(--muted); font-size:12px; }
+    ::-webkit-scrollbar { width:7px; }
+    ::-webkit-scrollbar-track { background:transparent; }
+    ::-webkit-scrollbar-thumb { background:#aaa; border:2px solid transparent; background-clip:padding-box; }
+    @media (max-width:900px) {
+      .workspace { grid-template-columns:280px 1fr; gap:10px; padding:10px; }
+      .detail-scroll { padding:22px 20px; }
+      .subform-row { grid-template-columns:1fr 150px; }
+      .subform-row .btn { grid-column:1/-1; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const {useEffect,useMemo,useState} = React;
+    const Icon = ({name,size=18}) => {
+      const p={width:size,height:size,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:"1.8",strokeLinecap:"round",strokeLinejoin:"round"};
+      const paths={
+        search:<><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></>,
+        plus:<><path d="M12 5v14M5 12h14"/></>,
+        mail:<><rect x="3" y="5" width="18" height="14"/><path d="m3 7 9 6 9-6"/></>,
+        phone:<><path d="M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-4-2-2 2c-3.5-1.5-5.5-3.5-7-7l2-2-3-4Z"/></>,
+        pin:<><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,
+        edit:<><path d="m14 5 5 5L8 21H3v-5Z"/><path d="m12 7 5 5"/></>,
+        trash:<><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></>,
+        save:<><path d="M4 3h13l3 3v15H4Z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></>,
+        x:<><path d="M5 5l14 14M19 5 5 19"/></>,
+        check:<><path d="m5 12 4 4L19 6"/></>
+      };
+      return <svg {...p}>{paths[name]}</svg>;
+    };
+
+    async function api(path, options={}) {
+      const res=await fetch(path,{...options,headers:{...options.headers,"Content-Type":"application/json"}});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok) throw new Error(data.error||"Ocurrió un error");
+      return data;
+    }
+    function fecha(fechaIso){ if(!fechaIso)return "Sin fecha"; const d=new Date(fechaIso+"T00:00:00"); return d.toLocaleDateString("es-AR",{day:"2-digit",month:"short",year:"numeric"}).replace(".",""); }
+    function vencida(fechaIso){ return !!fechaIso && fechaIso < new Date().toISOString().slice(0,10); }
+    function iniciales(c){ return ((c.nombre||"")[0]+(c.apellido||"")[0]).toUpperCase() || "C"; }
+
+    function App(){
+      const [clientes,setClientes]=useState([]);
+      const [busqueda,setBusqueda]=useState("");
+      const [seleccion,setSeleccion]=useState(null);
+      const [detalle,setDetalle]=useState(null);
+      const [modo,setModo]=useState(null);
+      const [form,setForm]=useState({});
+      const [actForm,setActForm]=useState({id:null,descripcion:"",fechaCompromiso:""});
+      const cargar=async(q="",preserve=true)=>{
+        const lista=await api("/api/clientes?q="+encodeURIComponent(q));
+        setClientes(lista);
+        if(!preserve && lista[0]) setSeleccion(lista[0].id);
+        if(preserve && seleccion && !lista.some(c=>c.id===seleccion) && lista[0]) setSeleccion(lista[0].id);
+      };
+      const cargarDetalle=async(id)=>{
+        if(!id){setDetalle(null);return;}
+        setDetalle(await api("/api/clientes/"+id));
+      };
+      useEffect(()=>{cargar();},[]);
+      useEffect(()=>{cargarDetalle(seleccion);},[seleccion]);
+      useEffect(()=>{const t=setTimeout(()=>cargar(busqueda),200);return()=>clearTimeout(t);},[busqueda]);
+      const pendiente=(detalle?.actividades||[]).filter(a=>!a.fechaFinalizacion);
+      const completa=(detalle?.actividades||[]).filter(a=>!!a.fechaFinalizacion);
+      const nuevo=()=>{setModo("nuevo");setForm({nombre:"",apellido:"",email:"",telefono:"",domicilio:"",localidad:""});setSeleccion(null);};
+      const editar=()=>{setModo("editar");setForm({...detalle});};
+      const cancelar=()=>{setModo(null);setForm({});};
+      const guardarCliente=async(e)=>{
+        e.preventDefault();
+        try{
+          if(modo==="nuevo"){const c=await api("/api/clientes",{method:"POST",body:JSON.stringify(form)});setModo(null);await cargar("",false);setSeleccion(c.id);}
+          else{await api("/api/clientes/"+detalle.id,{method:"PUT",body:JSON.stringify(form)});setModo(null);await cargarDetalle(detalle.id);await cargar(busqueda);}
+        }catch(err){alert(err.message);}
+      };
+      const eliminarCliente=async()=>{
+        if(!window.confirm("¿Eliminar este cliente y todas sus actividades?"))return;
+        await api("/api/clientes/"+detalle.id,{method:"DELETE"});setSeleccion(null);setDetalle(null);await cargar(busqueda);
+      };
+      const guardarActividad=async(e)=>{
+        e.preventDefault();
+        if(!actForm.descripcion.trim())return;
+        try{
+          if(actForm.id) await api("/api/actividades/"+actForm.id,{method:"PUT",body:JSON.stringify({descripcion:actForm.descripcion,fechaCompromiso:actForm.fechaCompromiso||null})});
+          else await api("/api/clientes/"+detalle.id+"/actividades",{method:"POST",body:JSON.stringify({descripcion:actForm.descripcion,fechaCompromiso:actForm.fechaCompromiso||null})});
+          setActForm({id:null,descripcion:"",fechaCompromiso:""});await cargarDetalle(detalle.id);
+        }catch(err){alert(err.message);}
+      };
+      const editarActividad=a=>setActForm({id:a.id,descripcion:a.descripcion,fechaCompromiso:a.fechaCompromiso||""});
+      const eliminarActividad=async(id)=>{if(!window.confirm("¿Eliminar la actividad?"))return;try{await api("/api/actividades/"+id,{method:"DELETE"});await cargarDetalle(detalle.id);}catch(err){alert(err.message);}};
+      const completarActividad=async(id)=>{await api("/api/actividades/"+id+"/completar",{method:"POST"});await cargarDetalle(detalle.id);};
+
+      return <main className="shell">
+        <header className="topbar"><div className="brand"><div className="brand-mark"><i/><i/><i/><i/></div><h1>MiniCRM</h1></div></header>
+        <div className="workspace">
+          <aside className="panel master">
+            <div className="master-head">
+              <div className="title-row"><h2>Clientes</h2><button className="btn btn-dark" onClick={nuevo}><Icon name="plus" size={15}/>Agregar</button></div>
+              <div className="search"><Icon name="search" size={18}/><input value={busqueda} onChange={e=>setBusqueda(e.target.value)} placeholder="Buscar por cualquier campo"/></div>
+            </div>
+            <div className="client-list">
+              {clientes.map(c=><button key={c.id} className={"client-item "+(seleccion===c.id?"active":"")} onClick={()=>{setModo(null);setSeleccion(c.id);}}>
+                <span className="avatar">{iniciales(c)}</span><span className="client-copy"><strong>{c.nombre} {c.apellido}</strong><span>{c.email}</span></span>
+              </button>)}
+              {!clientes.length&&<div className="empty-list">No hay clientes para mostrar</div>}
+            </div>
+          </aside>
+          <section className="panel detail">
+            <div className="detail-scroll">
+              {modo==="nuevo"||modo==="editar" ? <form className="form-panel" onSubmit={guardarCliente}>
+                <h2>{modo==="nuevo"?"Nuevo cliente":"Editar cliente"}</h2>
+                <div className="form-grid">
+                  {[["nombre","Nombre"],["apellido","Apellido"],["email","Email"],["telefono","Teléfono"],["domicilio","Domicilio"],["localidad","Localidad"]].map(([key,label])=>
+                    <div className={"form-group "+(key==="domicilio"||key==="localidad"?"full":"")} key={key}>
+                      <label>{label}</label><input type={key==="email"?"email":"text"} required={key==="nombre"||key==="apellido"||key==="email"} value={form[key]||""} onChange={e=>setForm({...form,[key]:e.target.value})}/>
+                    </div>)}
+                </div>
+                <div className="form-actions"><button className="btn btn-dark" type="submit"><Icon name="save" size={16}/>Guardar</button><button className="btn" type="button" onClick={cancelar}><Icon name="x" size={16}/>Cancelar</button></div>
+              </form> :
+              detalle ? <>
+                <div className="detail-header">
+                  <div><h2>{detalle.nombre} {detalle.apellido}</h2><span className="client-id">#{detalle.id}</span></div>
+                  <div className="header-actions"><button className="btn" onClick={editar}><Icon name="edit" size={16}/>Editar</button><button className="btn btn-danger" onClick={eliminarCliente}><Icon name="trash" size={16}/>Eliminar</button></div>
+                </div>
+                <div className="info-grid">
+                  <div className="info-item"><Icon name="mail"/><span>{detalle.email}</span></div>
+                  <div className="info-item"><Icon name="pin"/><span>{detalle.domicilio||"Sin domicilio"}<br/> {detalle.localidad||""}</span></div>
+                  <div className="info-item"><Icon name="phone"/><span>{detalle.telefono||"Sin teléfono"}</span></div>
+                </div>
+                <form className="subform" onSubmit={guardarActividad}>
+                  <h3>{actForm.id?"Editar actividad":"Nueva actividad"}</h3>
+                  <div className="subform-row">
+                    <input required value={actForm.descripcion} onChange={e=>setActForm({...actForm,descripcion:e.target.value})} placeholder="Descripción de la actividad"/>
+                    <input type="date" value={actForm.fechaCompromiso} onChange={e=>setActForm({...actForm,fechaCompromiso:e.target.value})}/>
+                    <button className="btn btn-dark" type="submit"><Icon name="save" size={16}/>{actForm.id?"Actualizar":"Guardar"}</button>
+                    {actForm.id&&<button className="btn" type="button" onClick={()=>setActForm({id:null,descripcion:"",fechaCompromiso:""})}><Icon name="x" size={16}/>Cancelar</button>}
+                  </div>
+                </form>
+                <div className="section"><h3>Compromisos</h3><div className="activity-box">
+                  {pendiente.map(a=>{const venc=vencida(a.fechaCompromiso);return <div className="activity-row" key={a.id}>
+                    <button className="check" title="Completar" onClick={()=>completarActividad(a.id)}></button>
+                    <div className="activity-main"><strong>{a.descripcion}</strong><span className={venc?"overdue":""}>{a.fechaCompromiso?(venc?"Vencida · ":"")+fecha(a.fechaCompromiso):"Sin fecha"}</span></div>
+                    <div className="row-actions"><button className="btn btn-icon" title="Editar" onClick={()=>editarActividad(a)}><Icon name="edit" size={15}/></button><button className="btn btn-icon" title="Eliminar" onClick={()=>eliminarActividad(a.id)}><Icon name="trash" size={15}/></button></div>
+                  </div>;})}
+                  {!pendiente.length&&<div className="empty-list">No hay compromisos pendientes</div>}
+                </div></div>
+                <div className="section"><h3>Actividades completadas</h3><div className="activity-box">
+                  {completa.map(a=><div className="activity-row" key={a.id}><button className="check done" disabled><Icon name="check" size={14}/></button><div className="activity-main"><strong>{a.descripcion}</strong><span>Completada el {fecha(a.fechaFinalizacion)}</span></div></div>)}
+                  {!completa.length&&<div className="empty-list">Todavía no hay actividades completadas</div>}
+                </div></div>
+              </> : <div className="empty"><div className="empty-glyph"><span>C</span></div><strong>Seleccioná un cliente</strong><span>Los datos y actividades aparecerán aquí</span></div>}
+            </div>
+          </section>
+        </div>
+      </main>;
+    }
+    ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+  </script>
+</body>
+</html>

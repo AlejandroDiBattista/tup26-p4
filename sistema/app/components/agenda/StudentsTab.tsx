@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { parseStudentGroupSearch } from "@/lib/student-group-search";
 import { studentPhotoUrl } from "@/lib/student-photo";
 import { cn } from "@/lib/utils";
 
@@ -184,10 +185,12 @@ export function StudentsTab({
 
   const visibleStudents = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("es");
+    const group = parseStudentGroupSearch(query);
     return students.filter((student) => {
       const matchesCourse = courseFilter === "all" || student.course.id === courseFilter;
       if (!matchesCourse) return false;
       if (!needle) return true;
+      if (group !== undefined) return student.grupo === group;
       return [
         student.legajo,
         student.apellido,

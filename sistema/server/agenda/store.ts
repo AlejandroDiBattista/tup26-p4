@@ -874,6 +874,7 @@ export async function assessmentGrid(
       legajo: student.legajo,
       apellido: student.apellido,
       nombre: student.nombre,
+      grupo: student.grupo,
       course: student.course,
       cells: columns.map((column) => {
         const result = byKey.get(`${column.id}:${student.id}`);

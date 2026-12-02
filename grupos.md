@@ -116,12 +116,16 @@
 - integrantes:
     - 63310  Carobbio Bestani, Leonidas Tiziano
     - 63307  Román, Santiago Francisco
-    - 63633  Barroca, Nahu
-- sitio:
-- github:
+    - 63633  Barroca, Nahuel
+- sitio: https://sistema-gestion-comercial-two.vercel.app/login
+- github: https://github.com/romansanti/sistema-gestion-comercial/tree/entrega-final
 - usuarios:
-    - nombre:
-    - password:
+    - Administrador
+        - nombre: `carlos.navarro@ruta9repuestos.com`
+        - password: `Admin1234!`
+    - Vendedor
+        - nombre: `sofia.quiroga@ruta9repuestos.com`
+        - password: `Vendedor1234!`
 
 ### Grupo 8
 - horario: Viernes 08:30 a 08:50
@@ -408,5 +412,4 @@
 ## Faltan presentar
 | C. | G. | Integrantes                                                                |
 |----|---:|----------------------------------------------------------------------------|
-| C1 |  7 | Leonidas Tiziano Carobbio Bestani, Santiago Francisco Román y Nahu Barroca |
 | C1 |  9 | José Simón Díaz y Enzo Joaquín Roldán                                      |
