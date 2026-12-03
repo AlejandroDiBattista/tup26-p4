@@ -11,7 +11,7 @@ const base = `${origen}/api/clientes`;
 after(() => servidor.close());
 
 test("sirve la página MicroCRM", async () => {
-  const respuesta = await fetch(`${origen}/microcrm.html`);
+  const respuesta = await fetch(`${origen}/MiniCRM.html`);
   assert.equal(respuesta.status, 200);
   assert.match(respuesta.headers.get("content-type") ?? "", /text\/html/);
 });
