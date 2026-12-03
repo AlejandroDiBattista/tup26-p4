@@ -69,7 +69,7 @@ Legajo  Nombre y Apellido                         Teléfono        GitHub       
 61441   Carrizo, Gonzalo 👀                       (381)513-4195   gonssa9-dev                19              9.0  10.0  ⚫️⚫️⚫️⚫️    Libre
 63326   Carrizo Silva, Yaqueline Ailen            (381)345-1427   Incrost                    37             10.0  10.0  🟢🟢🟢🟢    Promocionado
 63324   Cedrón, Agustina Julieta                  (383)847-1519   Agustina-Cedron            40             10.0  10.0  🟢🟢🟢🟢    Promocionado
-63171   Chocobar, Morena Agustina 👀              (381)697-0888   agustina-chocobar          31              9.5  10.0  ⚫️🟢⚫️⚫️    Regular
+63171   Chocobar, Morena Agustina                 (381)697-0888   agustina-chocobar          31              9.5  10.0  ⚫️🟢⚫️⚫️    Regular
 63352   Cordero, Leonel Rodrigo                   (381)685-3609   LeonelRC23                 37              9.0  10.0  🟢🟢🟢🟢    Promocionado
 61744   Díaz Rossini, Juan José                   (381)301-6487   JJDiazR                    35              2.0  10.0  🟡🟢⚫️⚫️    Regular
 63586   Flores, Pablo Ignacio                     (381)593-0288   IgnacioFlo                 32              9.0  10.0  🟡🟢🟢🟢    Promocionado

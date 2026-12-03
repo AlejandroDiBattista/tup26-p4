@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiniCRM</title>
+  <style>
+    :root {
+      --topbar-bg: #264876;
+      --topbar-ink: #ffffff;
+      --app-bg: #eef2f6;
+      --panel-bg: #ffffff;
+      --muted-bg: #f6f8fb;
+      --ink: #1b2430;
+      --ink-muted: #64748b;
+      --border: #dce3ec;
+      --primary: #2f6fed;
+      --primary-hover: #2358c7;
+      --danger: #b42318;
+      --danger-bg: #fef3f2;
+      --danger-border: #fecdca;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body,
+    #root {
+      height: 100%;
+      width: 100%;
+      margin: 0;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--ink);
+      background: var(--app-bg);
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .topbar {
+      flex: 0 0 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      background: var(--topbar-bg);
+      color: var(--topbar-ink);
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: 0.01em;
+    }
+
+    .topbar-status {
+      font-size: 0.8rem;
+      font-weight: 500;
+      opacity: 0.88;
+    }
+
+    .workspace {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 340px minmax(0, 1fr);
+      gap: 16px;
+      padding: 16px;
+      overflow: hidden;
+    }
+
+    .master-pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+
+    .master-header {
+      flex: 0 0 auto;
+      padding: 14px 14px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .master-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .master-title-row h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 0.9rem;
+      color: var(--ink);
+      background: var(--muted-bg);
+      outline: none;
+    }
+
+    .search-input:focus {
+      background: var(--panel-bg);
+      border-color: var(--primary);
+    }
+
+    .client-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .client-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 12px 14px;
+      border: 0;
+      border-bottom: 1px solid #eef2f7;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      color: var(--ink);
+    }
+
+    .client-item:hover {
+      background: var(--muted-bg);
+    }
+
+    .client-item.active {
+      background: #e9f0fd;
+    }
+
+    .avatar {
+      flex: 0 0 36px;
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: #dce8fc;
+    }
+
+    .client-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .client-name {
+      font-size: 0.92rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .client-sub {
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .detail-pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px 24px;
+      overflow: hidden;
+      gap: 16px;
+    }
+
+    .detail-top {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .detail-title-group h1 {
+      margin: 0 0 6px;
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    .contact-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 28px;
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+    }
+
+    .detail-actions {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .client-id-tag {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    .action-buttons {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--panel-bg);
+      color: var(--ink);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: var(--muted-bg);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-danger {
+      color: var(--danger);
+      border-color: var(--danger-border);
+      background: var(--panel-bg);
+    }
+
+    .btn-danger:hover {
+      background: var(--danger-bg);
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--ink-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+    }
+
+    .icon-btn:hover {
+      background: var(--muted-bg);
+      color: var(--ink);
+    }
+
+    .icon-btn.danger:hover {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    .client-form-card {
+      flex: 0 0 auto;
+      background: var(--muted-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    .field input {
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--panel-bg);
+      color: var(--ink);
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    .field input:focus {
+      border-color: var(--primary);
+    }
+
+    .activity-box {
+      flex: 0 0 auto;
+      background: var(--muted-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .activity-box h3 {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .activity-form-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 170px auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .activity-form-row input {
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--panel-bg);
+      color: var(--ink);
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    .activity-form-row input:focus {
+      border-color: var(--primary);
+    }
+
+    .activities-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-right: 4px;
+    }
+
+    .section-heading {
+      margin: 0 0 6px;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .activity-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .activity-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border: 1px solid #e6ebf2;
+      border-radius: var(--radius-md);
+      background: var(--panel-bg);
+    }
+
+    .activity-row.done {
+      background: #f8fafc;
+      color: var(--ink-muted);
+    }
+
+    .activity-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .activity-left input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      flex: 0 0 auto;
+    }
+
+    .activity-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .activity-desc {
+      font-size: 0.9rem;
+      font-weight: 500;
+      word-break: break-word;
+    }
+
+    .activity-row.done .activity-desc {
+      text-decoration: line-through;
+      color: var(--ink-muted);
+    }
+
+    .activity-date {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+
+    .activity-overdue {
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    .activity-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 0 0 auto;
+    }
+
+    .empty-pane {
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-muted);
+      font-size: 0.95rem;
+    }
+
+    .error-banner {
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger);
+      font-size: 0.84rem;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script>
+  <script crossorigin src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    const EMPTY_CLIENT_FORM = {
+      nombre: "",
+      email: "",
+      telefono: "",
+      direccion: "",
+      localidad: "",
+    };
+
+    const EMPTY_ACTIVITY_FORM = {
+      descripcion: "",
+      fechaVencimiento: "",
+    };
+
+    function getInitials(nombre = "") {
+      const parts = nombre.trim().split(/\s+/).filter(Boolean);
+      if (parts.length === 0) return "??";
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function formatDateEs(isoDate) {
+      if (!isoDate) return "";
+      const [y, m, d] = isoDate.split("-");
+      if (!y || !m || !d) return isoDate;
+      const months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+      return `${Number(d)} ${months[Number(m) - 1] || m} ${y}`;
+    }
+
+    function isOverdue(isoDate) {
+      if (!isoDate) return false;
+      const today = new Date().toISOString().slice(0, 10);
+      return isoDate < today;
+    }
+
+    async function apiRequest(url, options = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...options,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Error HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    function App() {
+      const [clientes, setClientes] = useState([]);
+      const [search, setSearch] = useState("");
+      const [selectedId, setSelectedId] = useState(null);
+      const [loading, setLoading] = useState(true);
+      const [errorMsg, setErrorMsg] = useState("");
+
+      const [clientMode, setClientMode] = useState(null); // null | "create" | "edit"
+      const [clientForm, setClientForm] = useState(EMPTY_CLIENT_FORM);
+
+      const [editingActId, setEditingActId] = useState(null);
+      const [actForm, setActForm] = useState(EMPTY_ACTIVITY_FORM);
+
+      async function loadClientes(query = search, preferredId = selectedId) {
+        try {
+          setErrorMsg("");
+          const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
+          const list = await apiRequest(`/api/clientes${qs}`);
+          setClientes(list);
+          if (list.length === 0) {
+            setSelectedId(null);
+          } else if (preferredId && list.some((c) => c.id === preferredId)) {
+            setSelectedId(preferredId);
+          } else {
+            setSelectedId(list[0].id);
+          }
+        } catch (err) {
+          setErrorMsg(err.message);
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      useEffect(() => {
+        loadClientes("", null);
+      }, []);
+
+      useEffect(() => {
+        const timer = setTimeout(() => {
+          loadClientes(search, selectedId);
+        }, 120);
+        return () => clearTimeout(timer);
+      }, [search]);
+
+      const selectedCliente = useMemo(
+        () => clientes.find((c) => c.id === selectedId) || null,
+        [clientes, selectedId]
+      );
+
+      function handleSelectClient(id) {
+        setSelectedId(id);
+        setClientMode(null);
+        setEditingActId(null);
+        setActForm(EMPTY_ACTIVITY_FORM);
+        setErrorMsg("");
+      }
+
+      function handleStartCreateClient() {
+        setClientMode("create");
+        setClientForm(EMPTY_CLIENT_FORM);
+        setEditingActId(null);
+        setErrorMsg("");
+      }
+
+      function handleStartEditClient() {
+        if (!selectedCliente) return;
+        setClientMode("edit");
+        setClientForm({
+          nombre: selectedCliente.nombre,
+          email: selectedCliente.email,
+          telefono: selectedCliente.telefono,
+          direccion: selectedCliente.direccion,
+          localidad: selectedCliente.localidad,
+        });
+        setErrorMsg("");
+      }
+
+      async function handleSaveClient(e) {
+        e.preventDefault();
+        try {
+          setErrorMsg("");
+          if (clientMode === "create") {
+            const created = await apiRequest("/api/clientes", {
+              method: "POST",
+              body: JSON.stringify(clientForm),
+            });
+            setClientMode(null);
+            setClientForm(EMPTY_CLIENT_FORM);
+            await loadClientes(search, created.id);
+          } else if (clientMode === "edit" && selectedCliente) {
+            const updated = await apiRequest(`/api/clientes/${selectedCliente.id}`, {
+              method: "PUT",
+              body: JSON.stringify(clientForm),
+            });
+            setClientMode(null);
+            await loadClientes(search, updated.id);
+          }
+        } catch (err) {
+          setErrorMsg(err.message);
+        }
+      }
+
+      async function handleDeleteClient() {
+        if (!selectedCliente) return;
+        try {
+          setErrorMsg("");
+          await apiRequest(`/api/clientes/${selectedCliente.id}`, {
+            method: "DELETE",
+          });
+          setClientMode(null);
+          setEditingActId(null);
+          await loadClientes(search, null);
+        } catch (err) {
+          setErrorMsg(err.message);
+        }
+      }
+
+      function handleStartEditActivity(act) {
+        if (act.completada) return;
+        setEditingActId(act.id);
+        setActForm({
+          descripcion: act.descripcion,
+          fechaVencimiento: act.fechaVencimiento || "",
+        });
+        setErrorMsg("");
+      }
+
+      function handleCancelActivityForm() {
+        setEditingActId(null);
+        setActForm(EMPTY_ACTIVITY_FORM);
+        setErrorMsg("");
+      }
+
+      async function handleSaveActivity(e) {
+        e.preventDefault();
+        if (!selectedCliente) return;
+        try {
+          setErrorMsg("");
+          if (editingActId !== null) {
+            await apiRequest(`/api/actividades/${editingActId}`, {
+              method: "PUT",
+              body: JSON.stringify(actForm),
+            });
+          } else {
+            await apiRequest(`/api/clientes/${selectedCliente.id}/actividades`, {
+              method: "POST",
+              body: JSON.stringify(actForm),
+            });
+          }
+          setEditingActId(null);
+          setActForm(EMPTY_ACTIVITY_FORM);
+          await loadClientes(search, selectedCliente.id);
+        } catch (err) {
+          setErrorMsg(err.message);
+        }
+      }
+
+      async function handleCompleteActivity(act) {
+        if (act.completada || !selectedCliente) return;
+        try {
+          setErrorMsg("");
+          await apiRequest(`/api/actividades/${act.id}/completar`, {
+            method: "PATCH",
+          });
+          if (editingActId === act.id) {
+            setEditingActId(null);
+            setActForm(EMPTY_ACTIVITY_FORM);
+          }
+          await loadClientes(search, selectedCliente.id);
+        } catch (err) {
+          setErrorMsg(err.message);
+        }
+      }
+
+      async function handleDeleteActivity(act) {
+        if (act.completada || !selectedCliente) return;
+        try {
+          setErrorMsg("");
+          await apiRequest(`/api/actividades/${act.id}`, {
+            method: "DELETE",
+          });
+          if (editingActId === act.id) {
+            setEditingActId(null);
+            setActForm(EMPTY_ACTIVITY_FORM);
+          }
+          await loadClientes(search, selectedCliente.id);
+        } catch (err) {
+          setErrorMsg(err.message);
+        }
+      }
+
+      const compromisos = useMemo(
+        () => (selectedCliente ? selectedCliente.actividades.filter((a) => !a.completada) : []),
+        [selectedCliente]
+      );
+
+      const completadas = useMemo(
+        () => (selectedCliente ? selectedCliente.actividades.filter((a) => a.completada) : []),
+        [selectedCliente]
+      );
+
+      return (
+        <div className="app-shell">
+          <header className="topbar">
+            <span>MiniCRM</span>
+            <span className="topbar-status">
+              {loading ? "Cargando..." : `${clientes.length} cliente(s)`}
+            </span>
+          </header>
+
+          <main className="workspace">
+            <aside className="master-pane" aria-label="Listado de clientes">
+              <div className="master-header">
+                <div className="master-title-row">
+                  <h2>Clientes</h2>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleStartCreateClient}
+                  >
+                    + Agregar
+                  </button>
+                </div>
+                <input
+                  type="search"
+                  className="search-input"
+                  placeholder="Buscar por cualquier campo..."
+                  aria-label="Buscar por cualquier campo"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+
+              <div className="client-list">
+                {clientes.length === 0 ? (
+                  <div className="empty-pane">No hay clientes para mostrar.</div>
+                ) : (
+                  clientes.map((c) => {
+                    const active = c.id === selectedId && clientMode !== "create";
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className={`client-item ${active ? "active" : ""}`}
+                        onClick={() => handleSelectClient(c.id)}
+                      >
+                        <span className="avatar">{getInitials(c.nombre)}</span>
+                        <span className="client-meta">
+                          <span className="client-name">{c.nombre}</span>
+                          <span className="client-sub">{c.email}</span>
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </aside>
+
+            <section className="detail-pane" aria-label="Detalle de cliente">
+              {errorMsg && <div className="error-banner">{errorMsg}</div>}
+
+              {clientMode === "create" ? (
+                <form className="client-form-card" onSubmit={handleSaveClient}>
+                  <h2 style={{ margin: 0, fontSize: "1.15rem" }}>Nuevo cliente</h2>
+                  <div className="form-grid-2">
+                    <div className="field">
+                      <label htmlFor="c-nombre">Nombre</label>
+                      <input
+                        id="c-nombre"
+                        type="text"
+                        required
+                        value={clientForm.nombre}
+                        onChange={(e) => setClientForm({ ...clientForm, nombre: e.target.value })}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="c-email">Email</label>
+                      <input
+                        id="c-email"
+                        type="email"
+                        required
+                        value={clientForm.email}
+                        onChange={(e) => setClientForm({ ...clientForm, email: e.target.value })}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="c-telefono">Teléfono</label>
+                      <input
+                        id="c-telefono"
+                        type="text"
+                        required
+                        value={clientForm.telefono}
+                        onChange={(e) => setClientForm({ ...clientForm, telefono: e.target.value })}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="c-localidad">Localidad</label>
+                      <input
+                        id="c-localidad"
+                        type="text"
+                        required
+                        value={clientForm.localidad}
+                        onChange={(e) => setClientForm({ ...clientForm, localidad: e.target.value })}
+                      />
+                    </div>
+                    <div className="field" style={{ gridColumn: "1 / -1" }}>
+                      <label htmlFor="c-direccion">Dirección</label>
+                      <input
+                        id="c-direccion"
+                        type="text"
+                        required
+                        value={clientForm.direccion}
+                        onChange={(e) => setClientForm({ ...clientForm, direccion: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div className="action-buttons" style={{ justifyContent: "flex-end" }}>
+                    <button type="submit" className="btn btn-primary">Guardar</button>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => setClientMode(null)}
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
+              ) : !selectedCliente ? (
+                <div className="empty-pane">
+                  Seleccioná un cliente de la lista o creá uno nuevo.
+                </div>
+              ) : (
+                <>
+                  <div className="detail-top">
+                    <div className="detail-title-group">
+                      <h1>{selectedCliente.nombre}</h1>
+                      <div className="contact-grid">
+                        <div>
+                          <div>✉ {selectedCliente.email}</div>
+                          <div>☎ {selectedCliente.telefono}</div>
+                        </div>
+                        <div>
+                          <div>⌖ {selectedCliente.direccion}</div>
+                          <div>{selectedCliente.localidad}</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="detail-actions">
+                      <span className="client-id-tag">#{selectedCliente.id}</span>
+                      <div className="action-buttons">
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={handleStartEditClient}
+                        >
+                          ✎ Editar
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger"
+                          onClick={handleDeleteClient}
+                        >
+                          🗑 Eliminar
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {clientMode === "edit" && (
+                    <form className="client-form-card" onSubmit={handleSaveClient}>
+                      <div className="form-grid-2">
+                        <div className="field">
+                          <label htmlFor="e-nombre">Nombre</label>
+                          <input
+                            id="e-nombre"
+                            type="text"
+                            required
+                            value={clientForm.nombre}
+                            onChange={(e) => setClientForm({ ...clientForm, nombre: e.target.value })}
+                          />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="e-email">Email</label>
+                          <input
+                            id="e-email"
+                            type="email"
+                            required
+                            value={clientForm.email}
+                            onChange={(e) => setClientForm({ ...clientForm, email: e.target.value })}
+                          />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="e-telefono">Teléfono</label>
+                          <input
+                            id="e-telefono"
+                            type="text"
+                            required
+                            value={clientForm.telefono}
+                            onChange={(e) => setClientForm({ ...clientForm, telefono: e.target.value })}
+                          />
+                        </div>
+                        <div className="field">
+                          <label htmlFor="e-localidad">Localidad</label>
+                          <input
+                            id="e-localidad"
+                            type="text"
+                            required
+                            value={clientForm.localidad}
+                            onChange={(e) => setClientForm({ ...clientForm, localidad: e.target.value })}
+                          />
+                        </div>
+                        <div className="field" style={{ gridColumn: "1 / -1" }}>
+                          <label htmlFor="e-direccion">Dirección</label>
+                          <input
+                            id="e-direccion"
+                            type="text"
+                            required
+                            value={clientForm.direccion}
+                            onChange={(e) => setClientForm({ ...clientForm, direccion: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                      <div className="action-buttons" style={{ justifyContent: "flex-end" }}>
+                        <button type="submit" className="btn btn-primary">Guardar cambios</button>
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => setClientMode(null)}
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  <form className="activity-box" onSubmit={handleSaveActivity}>
+                    <h3>{editingActId !== null ? "Editar actividad" : "Agregar actividad"}</h3>
+                    <div className="activity-form-row">
+                      <input
+                        type="text"
+                        placeholder="Descripción de la actividad"
+                        aria-label="Descripción de la actividad"
+                        required
+                        value={actForm.descripcion}
+                        onChange={(e) => setActForm({ ...actForm, descripcion: e.target.value })}
+                      />
+                      <input
+                        type="date"
+                        aria-label="Fecha opcional"
+                        value={actForm.fechaVencimiento}
+                        onChange={(e) => setActForm({ ...actForm, fechaVencimiento: e.target.value })}
+                      />
+                      <button type="submit" className="btn btn-primary">
+                        Guardar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={handleCancelActivityForm}
+                      >
+                        ✕ Cancelar
+                      </button>
+                    </div>
+                  </form>
+
+                  <div className="activities-scroll">
+                    <div>
+                      <h3 className="section-heading">Compromisos</h3>
+                      {compromisos.length === 0 ? (
+                        <div className="activity-row done">
+                          <span className="activity-date">Sin compromisos pendientes.</span>
+                        </div>
+                      ) : (
+                        <div className="activity-list">
+                          {compromisos.map((act) => {
+                            const overdue = isOverdue(act.fechaVencimiento);
+                            return (
+                              <div key={act.id} className="activity-row">
+                                <div className="activity-left">
+                                  <input
+                                    type="checkbox"
+                                    checked={false}
+                                    aria-label={`Completar ${act.descripcion}`}
+                                    onChange={() => handleCompleteActivity(act)}
+                                  />
+                                  <div className="activity-text">
+                                    <span className="activity-desc">{act.descripcion}</span>
+                                    <span className="activity-date">
+                                      {act.fechaVencimiento ? (
+                                        <>
+                                          <span className={overdue ? "activity-overdue" : ""}>
+                                            {formatDateEs(act.fechaVencimiento)}
+                                          </span>
+                                          {overdue && (
+                                            <span className="activity-overdue"> · Vencido</span>
+                                          )}
+                                        </>
+                                      ) : (
+                                        "Sin fecha"
+                                      )}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="activity-actions">
+                                  <button
+                                    type="button"
+                                    className="icon-btn"
+                                    title="Editar actividad"
+                                    aria-label="Editar actividad"
+                                    onClick={() => handleStartEditActivity(act)}
+                                  >
+                                    ✎
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="icon-btn danger"
+                                    title="Eliminar actividad"
+                                    aria-label="Eliminar actividad"
+                                    onClick={() => handleDeleteActivity(act)}
+                                  >
+                                    🗑
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <h3 className="section-heading">Actividades completadas</h3>
+                      {completadas.length === 0 ? (
+                        <div className="activity-row done">
+                          <span className="activity-date">Aún no hay actividades completadas.</span>
+                        </div>
+                      ) : (
+                        <div className="activity-list">
+                          {completadas.map((act) => (
+                            <div key={act.id} className="activity-row done">
+                              <div className="activity-left">
+                                <input
+                                  type="checkbox"
+                                  checked={true}
+                                  disabled
+                                  aria-label={`Completada: ${act.descripcion}`}
+                                />
+                                <div className="activity-text">
+                                  <span className="activity-desc">{act.descripcion}</span>
+                                  <span className="activity-date">
+                                    {act.completadaEn
+                                      ? `Completada el ${formatDateEs(act.completadaEn)}`
+                                      : "Completada"}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </section>
+          </main>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
