@@ -1,33 +1,27 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Agenda</title>
-  <style>
-    body { margin: 0; padding: 32px 20px; font: 16px sans-serif; background: #f5f6f4; }
-    main { width: 1104px; max-width: 100%; margin: auto; }
-    h1 { margin: 0 0 24px; }
-    ul { display: grid; grid-template-columns: repeat(3, 360px); justify-content: center; gap: 12px; padding: 0; list-style: none; }
-    li { min-width: 0; padding: 20px; border: 1px solid #d9ded9; border-radius: 16px; background: white; text-align: center; }
-    @media (max-width: 1120px) { ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 700px) { ul { grid-template-columns: 1fr; } }
-  </style>
-</head>
-<body>
-  <main id="app"></main>
-
-  <script type="module">
-    import { html, reactive, watch } from 'https://esm.sh/@arrow-js/core'
-    import alumnos from './alumnos.json' with { type: 'json' }
-
-    const app = document.getElementById('app')
-    html`
-      <h1>Alumnos</h1>
-      <ul>
-        ${alumnos.map(a => html`<li>${a.nombre} <b>${a.apellido}</b></li>`)}
-      </ul>
-    `(app)
-  </script>
-</body>
-</html>
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agenda de alumnos</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f4;color:#263746;font:16px system-ui}main{max-width:1120px;margin:32px auto;padding:0 20px}button,input{font:inherit;padding:10px;border:1px solid #ccd4d8;border-radius:8px}button{cursor:pointer;background:white}button.primary{background:#263746;color:white}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;& h1{margin:0}& div{display:flex;gap:8px;flex-wrap:wrap}}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:24px}article{background:white;border:1px solid #dde2df;border-radius:12px;padding:18px;cursor:pointer;box-shadow:0 4px 12px #0001;& h2{font-size:20px;margin:0 0 12px}& address{font-style:normal;line-height:1.8}& footer{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:#65717b}& button{color:#a66b00}}article:focus-visible,button:focus-visible{outline:3px solid #52799b}dialog{border:0;border-radius:14px;width:min(460px,95vw);padding:24px;box-shadow:0 12px 40px #0003;& form{display:grid;gap:10px}& label{display:grid;gap:4px}& footer{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}}dialog::backdrop{background:#0006}.danger{color:#b32626}#status{color:#a12626}
+</style></head><body><main id="app"></main><dialog id="editor"><form id="form"><h2 id="dialogTitle"></h2><div id="fields"></div><p id="error" role="alert"></p><footer><button type="button" class="danger" id="remove">Eliminar</button><button type="button" id="cancel">Cancelar</button><button class="primary">Guardar</button></footer></form></dialog>
+<script type="module">
+// Gonzalo Nicolas Carrizo - 61441
+import {html,reactive} from 'https://esm.sh/@arrow-js/core';
+const key='agenda-alumnos-61441';
+const state=reactive({students:[],query:'',status:'Cargando alumnos...'});
+const fields=['apellido','nombre','legajo','comision','telefono','github'];
+const labels=['Apellido','Nombre','Legajo','Comisión','Teléfono','GitHub'];
+const dialog=document.querySelector('#editor'),form=document.querySelector('#form');
+let editing=null;
+fields.forEach((name,i)=>{const label=document.createElement('label');label.textContent=labels[i];const input=document.createElement('input');input.name=name;input.required=true;label.append(input);document.querySelector('#fields').append(label);});
+function persist(next){try{localStorage.setItem(key,JSON.stringify(next));state.students=next;state.status='';return true;}catch(e){state.status='No se pudo guardar: '+e.message;return false;}}
+async function load(){try{const saved=localStorage.getItem(key);if(saved!==null){state.students=JSON.parse(saved);state.status='';}else{const response=await fetch('./alumnos.json');if(!response.ok)throw Error('No se pudo cargar alumnos.json');persist(await response.json());}}catch(e){state.status=e.message;}}
+function normalize(value){return String(value??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();}
+function visible(){const q=normalize(state.query).trim();return state.students.filter(s=>fields.some(f=>normalize(s[f]).includes(q))||normalize(s.apellido+' '+s.nombre).includes(q)).sort((a,b)=>Number(!!b.favorito)-Number(!!a.favorito)||normalize(a.apellido).localeCompare(normalize(b.apellido),'es')||normalize(a.nombre).localeCompare(normalize(b.nombre),'es'));}
+function favorite(id){persist(state.students.map(s=>s.id===id?{...s,favorito:!s.favorito}:s));}
+function edit(student=null){editing=student;form.reset();document.querySelector('#error').textContent='';document.querySelector('#dialogTitle').textContent=student?'Editar alumno':'Agregar alumno';document.querySelector('#remove').hidden=!student;fields.forEach(f=>form.elements[f].value=student?.[f]??'');dialog.showModal();}
+form.addEventListener('submit',e=>{e.preventDefault();const values=Object.fromEntries(fields.map(f=>[f,form.elements[f].value.trim()]));if(fields.some(f=>!values[f])||!/^\d+$/.test(values.legajo)){document.querySelector('#error').textContent='Complete todos los campos y use un legajo numérico.';return;}if(state.students.some(s=>String(s.legajo)===values.legajo&&s.id!==editing?.id)){document.querySelector('#error').textContent='El legajo ya existe.';return;}const next=editing?state.students.map(s=>s.id===editing.id?{...s,...values}:s):[...state.students,{...values,id:crypto.randomUUID(),favorito:false}];if(persist(next))dialog.close();});
+document.querySelector('#cancel').onclick=()=>dialog.close();document.querySelector('#remove').onclick=()=>{if(editing&&persist(state.students.filter(s=>s.id!==editing.id)))dialog.close();};
+function card(s){return html`<article tabindex="0" @click="${()=>edit(s)}" @keydown="${e=>{if(e.target!==e.currentTarget)return;if(e.key==='Enter'){e.preventDefault();edit(s);}if(e.key===' '){e.preventDefault();favorite(s.id);}}}"><h2>${s.apellido}, ${s.nombre}</h2><address>Tel: ${s.telefono}<br>GitHub: ${s.github}</address><footer><span>${s.comision} · Legajo ${s.legajo}</span><button type="button" aria-label="Alternar favorito" @click="${e=>{e.stopPropagation();favorite(s.id);}}">${s.favorito?'★':'☆'}</button></footer></article>`;}
+html`<header><h1>Agenda de alumnos</h1><div><input type="search" placeholder="Buscar alumno..." aria-label="Buscar alumnos" @input="${e=>state.query=e.target.value}"><button class="primary" @click="${()=>edit()}">Agregar</button></div></header><p id="status" role="status">${()=>state.status}</p><section aria-label="Alumnos">${()=>{const list=visible();return list.length?list.map(card):html`<p>No hay alumnos para mostrar.</p>`;}}</section>`(document.querySelector('#app'));
+load();
+</script></body></html>
