@@ -1,10 +1,11 @@
 # Rendir el final
 
-Para rendir el final, presentá y defendé el sistema del segundo parcial.
+Para rendir el final, debes presentá y defender el sistema del segundo parcial.
 
-Durante la defensa, vas a responder preguntas sobre el sistema y hacer pequeños cambios en vivo.
+Durante la defensa, debes responder preguntas sobre el sistema y hacer pequeños cambios en vivo.
 
 El sistema debe funcionar correctamente y estar listo para que puedas modificarlo durante el examen.
+
 
 ## Ejemplos de preguntas
 
