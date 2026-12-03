@@ -15,7 +15,12 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getAssessment).mockResolvedValue({ title: "TP 3" } as never);
   vi.mocked(listStudents).mockResolvedValue([{ legajo: "100" }, { legajo: "101" }] as never);
-  vi.mocked(assessmentGrid).mockResolvedValue({
+  vi.mocked(assessmentGrid).mockResolvedValueOnce({
+    rows: [
+      { legajo: "100", cells: [{ assessmentId: "tp3", status: "falla" }] },
+      { legajo: "101", cells: [{ assessmentId: "tp3", status: "pendiente" }] },
+    ],
+  } as never).mockResolvedValue({
     rows: [
       { legajo: "100", cells: [{ assessmentId: "tp3", status: "presentado" }] },
       { legajo: "101", cells: [{ assessmentId: "tp3", status: "pendiente" }] },
@@ -52,13 +57,10 @@ it("guarda y verifica los estados y el detalle de los seleccionados, deduplicand
     assessmentId: "tp3",
     legajo: "100",
     status: "presentado",
+    expectedStatus: "falla",
   });
-  expect(setAssessmentResult).toHaveBeenCalledWith("teacher@example.test", {
-    assessmentId: "tp3",
-    legajo: "101",
-    status: "pendiente",
-  });
-  expect(result).toMatchObject({ updated: 2, failed: 0 });
+  expect(setAssessmentResult).toHaveBeenCalledTimes(1);
+  expect(result).toMatchObject({ updated: 1, unchanged: 1, failed: 0 });
   expect(result.results).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ legajo: "100", lineas: 100 }),

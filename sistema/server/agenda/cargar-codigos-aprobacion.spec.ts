@@ -22,7 +22,7 @@ beforeEach(async () => {
     CREATE TABLE enrollments (id TEXT PRIMARY KEY, course_id TEXT, student_id TEXT, owner_email TEXT, created_at TEXT);
     CREATE TABLE attendance (id TEXT PRIMARY KEY, session_id TEXT, student_id TEXT, status TEXT, owner_email TEXT, created_at TEXT, updated_at TEXT);
     CREATE TABLE assessments (id TEXT PRIMARY KEY, subject_id TEXT, course_id TEXT, kind TEXT, title TEXT, date TEXT, graded INTEGER, sort_order INTEGER, owner_email TEXT, created_at TEXT, updated_at TEXT);
-    CREATE TABLE assessment_results (id TEXT PRIMARY KEY, assessment_id TEXT, student_id TEXT, status TEXT, submitted INTEGER, score REAL, owner_email TEXT, created_at TEXT, updated_at TEXT,
+    CREATE TABLE assessment_results (id TEXT PRIMARY KEY, assessment_id TEXT, student_id TEXT, status TEXT, submitted INTEGER, score REAL, owner_email TEXT, created_at TEXT, updated_at TEXT, condicion_final TEXT,
       UNIQUE (owner_email, assessment_id, student_id));
     INSERT INTO subjects VALUES ('subject', 'Programación IV', 2026, '', 'teacher@example.test', '', '');
     INSERT INTO courses VALUES ('c1', 'subject', 'C1', 'C1', '', '', 'teacher@example.test', '', '');
@@ -43,7 +43,7 @@ beforeEach(async () => {
       ('exam', 'subject', 'c1', 'practico', 'Parcial', NULL, 1, 0, 'teacher@example.test', '', ''),
       ('work', 'subject', 'c1', 'practico', 'TP1', NULL, 0, 1, 'teacher@example.test', '', ''),
       ('other-exam', 'other-subject', 'other-course', 'practico', 'Otro parcial', NULL, 1, 0, 'other@example.test', '', '');
-    INSERT INTO assessment_results VALUES
+    INSERT INTO assessment_results (id, assessment_id, student_id, status, submitted, score, owner_email, created_at, updated_at) VALUES
       ('r1', 'exam', 's1', 'presentado', 1, 8, 'teacher@example.test', '', 'original'),
       ('r2', 'exam', 's2', 'falla', 1, 5, 'teacher@example.test', '', 'original'),
       ('r3', 'exam', 's3', 'pendiente', 0, NULL, 'teacher@example.test', '', 'original'),

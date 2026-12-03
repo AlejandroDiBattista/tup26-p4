@@ -2,6 +2,7 @@ import { defineAction } from "@agent-native/core/action";
 import { z } from "zod";
 
 import { exportar_alumnos_md, TITULO_ALUMNOS_MD } from "../server/agenda/exportar-alumnos-md.js";
+import { identificarEvaluaciones } from "../server/agenda/resultado-final.js";
 import {
   assessmentGrid,
   attendanceGrid,
@@ -11,7 +12,7 @@ import {
 } from "../server/agenda/store.js";
 
 export default defineAction({
-  description: "Generar el archivo alumnos.md con todas las comisiones y sus alumnos.",
+  description: "Generar alumnos.md con los datos del padrón, las notas y la condición final guardadas en la base.",
   schema: z.object({}),
   http: { method: "GET" },
   readOnly: true,
@@ -27,36 +28,34 @@ export default defineAction({
           attendanceGrid(ownerEmail, course.id),
         ]);
         const attendanceByLegajo = new Map(
-          attendance.rows.map((row) => [row.legajo, row.asistencias]),
+          attendance.rows.map((row) => [row.legajo, row]),
         );
         const workByLegajo = new Map(works.rows.map((row) => [row.legajo, row]));
-        const parcial = works.assessments.find((assessment) => assessment.graded);
+        const { primerParcial, segundoParcial, practicos } = identificarEvaluaciones(works.assessments);
 
         return {
           name: course.name,
-          assessments: works.assessments
-            .filter((assessment) => !assessment.graded)
-            .map(({ id, title }) => ({ id, title })),
-          students: students.map((student) => ({
-            legajo: student.legajo,
-            apellido: student.apellido,
-            nombre: student.nombre,
-            telefono: student.telefono,
-            github: student.github,
-            asistencia: String(Math.ceil(
-              attendanceByLegajo.get(student.legajo) ?? student.clasesPresentes,
-            )),
-            parcial: parcial
-              ? (workByLegajo
-                  .get(student.legajo)
-                  ?.cells.find((cell) => cell.assessmentId === parcial.id)?.score ?? null)
-              : null,
-            assessmentStatuses: Object.fromEntries(
-              workByLegajo
-                .get(student.legajo)
-                ?.cells.map((cell) => [cell.assessmentId, cell.status]) ?? [],
-            ),
-          })),
+          assessments: practicos,
+          students: students.map((student) => {
+            const asistencia = attendanceByLegajo.get(student.legajo);
+            const celdas = workByLegajo.get(student.legajo)?.cells ?? [];
+            const p1 = celdas.find((celda) => celda.assessmentId === primerParcial?.id);
+            const p2 = celdas.find((celda) => celda.assessmentId === segundoParcial?.id);
+            return {
+              legajo: student.legajo,
+              apellido: student.apellido,
+              nombre: student.nombre,
+              telefono: student.telefono,
+              github: student.github,
+              asistencias: asistencia?.asistencias ?? student.clasesPresentes,
+              parcial1: p1?.score ?? null,
+              parcial2: p2?.score ?? null,
+              condicionFinal: p2?.condicionFinal ?? null,
+              assessmentStatuses: Object.fromEntries(
+                celdas.map((cell) => [cell.assessmentId, cell.status]),
+              ),
+            };
+          }),
         };
       }),
     );

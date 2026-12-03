@@ -66,7 +66,8 @@ commission. All rows are owner-scoped — a teacher only sees their own data.
 | `update-course`              | `course`, editable course fields and `schedule?`         | Omitted fields untouched.                                                                                       |
 | `delete-course`              | `course`                                                 | Only an empty commission; confirm first.                                                                        |
 | `list-students`              | `course?`                                                | GET. Without course, the complete roster. Includes weighted attendance: present=1, late=0.5. |
-| `exportar-alumnos-md`        | —                                                        | GET. Builds the complete student export.                                                                        |
+| `exportar-alumnos-md`        | —                                                        | GET. Exports the stored grades and final standing. Missing values appear as dashes.                              |
+| `calcular-resultado-final`  | —                                                        | Checks TP1–TP4 for both commissions and returns four differential reports. Saves P2 grades and final standing only when all four checks pass without technical errors. |
 | `exportar-alumnos-vcard`     | —                                                        | GET. Builds one vCard per student.                                                                              |
 | `genera-carpetas-alumnos`    | —                                                        | Creates one folder per student under `practicos`; a matching legajo is renamed when the student's name changes. |
 | `upsert-student`             | `legajo`, student fields, `course?`                      | Creates/edits by legajo; a new student requires a course. Passing course moves the student.                     |
@@ -93,7 +94,7 @@ commission. All rows are owner-scoped — a teacher only sees their own data.
 | `set-attendance`             | `classId`, `entries: [{legajo, status}]`                 | Status is presente/tarde/ausente/justificada; tarde counts as half attendance. Batch when possible. |
 | `course-grid`                | `course`, `kind`                                         | GET compatibility grid for work or attendance.                                                                  |
 | `course-summary`             | `course`                                                 | GET. Class-wide work, grades and attendance.                                                                    |
-| `student-summary`            | `legajo`                                                 | GET. Contact data, one commission, shared work and class attendance.                                            |
+| `student-summary`            | `legajo`                                                 | GET. Contact data, commission, shared work, class attendance and stored final standing.                          |
 
 `course` accepts an id, exact name or commission code such as C1/C3. Students
 are always addressed by `legajo`, never by an internal id.
@@ -108,15 +109,28 @@ call over one call per student.
 
 - En Alumnos y Trabajos, `g1`, `g10`, etc. seleccionan el grupo exacto y `sg`
   selecciona alumnos sin grupo, dentro de la comisión filtrada.
+- En Alumnos, los filtros Libre, Regular y Promocionado usan la condición
+  guardada en P2. Todos incluye también alumnos sin condición guardada.
+- Un clic en una zona sin controles de la fila de Alumnos abre su ficha.
 - Every practical starts as `pendiente`; other states are `error`, `falla` and
   `presentado`.
+- Submission checks report verified status changes with their previous and
+  new values, count unchanged rows and list technical errors. The work screen
+  keeps reports from each check in memory until individually dismissed or the
+  screen is remounted.
 - `upsert-student` accepts optional `esColaborador`. Setting it to `false`
   marks a student with GitHub as `invitación pendiente` locally; it does not
-  send a GitHub invitation or change repository access. Clicking the GitHub
-  icon in the roster toggles between collaborator (green) and invitation
-  pending (yellow), provided the student has a GitHub account.
+  send a GitHub invitation or change repository access.
 - A parcial is a practical with `graded=true`. Its optional grade is 1–10.
   State and grade are independent; never infer an approval threshold.
+- For the 2026 final standing calculation, P2 maps `pendiente` to no grade,
+  `error` to 4 (submitted without defense), `falla` to 6 (defended and failed)
+  and `presentado` to 10 (defended and passed). Count non-pending ungraded
+  practicals as delivered. Promocionado requires all practicals delivered and
+  at least 8 on each parcial. Regular requires at least three deliveries,
+  including P1 and P2 as one each when non-pending, at least 4 on either
+  parcial and weighted attendance strictly above 30%.
+  Libre covers the rest.
 - Justified attendance does not count against the attendance percentage.
 - Late attendance (`tarde`) counts as half attendance: `(presentes + tardes / 2) / (presentes + tardes + ausentes)`. Imported messages use each student's earliest message time per date and the start time of their commission's class: at least 20 minutes after the start means `tarde`. Without a message or class start time, use `presente`; manual status selection remains explicit.
 - Attendance can only be recorded for scheduled classes and students belonging

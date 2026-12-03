@@ -33,7 +33,10 @@ export async function sincronizarRepositorio(
         detail: `La copia local está en ${currentBranch}; cambiá a ${branch} antes de bajar las entregas.`,
       };
     const before = await git(["rev-parse", "HEAD"]);
-    await git(["fetch", "--no-tags", "--", remote, `refs/heads/${branch}`], fetchEnv);
+    await git([
+      "fetch", "--no-tags", "--", remote,
+      `refs/heads/${branch}:refs/remotes/origin/${branch}`,
+    ], fetchEnv);
     const target = await git(["rev-parse", "FETCH_HEAD"]);
     await git(["-c", "core.hooksPath=/dev/null", "merge", "--ff-only", "--no-edit", target]);
     const commit = await git(["rev-parse", "HEAD"]);

@@ -2,6 +2,7 @@ import { defineAction } from "@agent-native/core/action";
 import { buildDeepLink } from "@agent-native/core/server";
 import { z } from "zod";
 
+import { identificarEvaluaciones } from "../server/agenda/resultado-final.js";
 import {
   assessmentGrid,
   requireUserEmail,
@@ -24,9 +25,13 @@ export default defineAction({
     const course = args.course
       ? await resolveCourse(ownerEmail, args.course)
       : undefined;
+    const grid = await assessmentGrid(ownerEmail, course?.id);
+    const { primerParcial, segundoParcial } = identificarEvaluaciones(grid.assessments);
     return {
       ...(course ? { course } : {}),
-      ...(await assessmentGrid(ownerEmail, course?.id)),
+      ...grid,
+      primerParcialId: primerParcial?.id ?? null,
+      segundoParcialId: segundoParcial?.id ?? null,
     };
   },
   link: () => ({

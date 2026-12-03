@@ -7,13 +7,15 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getAssessment).mockResolvedValue({ title: "TP 2" } as never);
   vi.mocked(listStudents).mockResolvedValue([{ legajo: "100" }] as never);
-  vi.mocked(assessmentGrid).mockResolvedValue({ rows: [{ legajo: "100", cells: [{ assessmentId: "tp2", status: "presentado" }] }] } as never);
+  vi.mocked(assessmentGrid)
+    .mockResolvedValueOnce({ rows: [{ legajo: "100", cells: [{ assessmentId: "tp2", status: "pendiente" }] }] } as never)
+    .mockResolvedValue({ rows: [{ legajo: "100", cells: [{ assessmentId: "tp2", status: "presentado" }] }] } as never);
 });
 it("guarda el estado del seleccionado, deduplica y devuelve el detalle", async () => {
   const run = vi.fn().mockResolvedValue({ legajo: "100", estado: "presentado", lineas: 100, detalle: "Compila." });
   const result = await comprobarTp2("teacher@example.test", "tp2", ["100", "100"], run);
   expect(run).toHaveBeenCalledTimes(1);
-  expect(setAssessmentResult).toHaveBeenCalledExactlyOnceWith("teacher@example.test", { assessmentId: "tp2", legajo: "100", status: "presentado" });
+  expect(setAssessmentResult).toHaveBeenCalledExactlyOnceWith("teacher@example.test", { assessmentId: "tp2", legajo: "100", status: "presentado", expectedStatus: "pendiente" });
   expect(result).toMatchObject({ updated: 1, failed: 0, results: [{ lineas: 100, detalle: "Compila." }] });
 });
 it("rechaza otro TP y alumnos ajenos sin guardar", async () => {

@@ -161,6 +161,11 @@ const runAgendaBaseMigrations = runMigrations(
       name: "agenda-students-group",
       sql: "ALTER TABLE students ADD COLUMN IF NOT EXISTS grupo INTEGER",
     },
+    {
+      version: 15,
+      name: "agenda-final-condition",
+      sql: "ALTER TABLE assessment_results ADD COLUMN IF NOT EXISTS condicion_final TEXT",
+    },
   ],
   { table: "agenda_migrations" },
 );

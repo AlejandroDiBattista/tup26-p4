@@ -18,7 +18,9 @@ import { InlineEdit } from "@/components/agenda/InlineEdit";
 import { StudentIdentity } from "@/components/agenda/StudentIdentity";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { finalConditionLabels } from "@/lib/final-condition";
 import { cn } from "@/lib/utils";
+import type { CondicionFinal } from "../../server/db/schema.js";
 
 type WorkStatus = "pendiente" | "error" | "falla" | "presentado";
 type ClassStatus = "programada" | "cancelada" | "a_confirmar";
@@ -49,6 +51,7 @@ interface StudentSummary {
     graded: boolean;
     status: WorkStatus;
     score: number | null;
+    githubUrl: string | null;
   }>;
   clases?: Array<{
     id: string;
@@ -71,6 +74,7 @@ interface StudentSummary {
     clasesJustificadas: number;
     clasesMarcadas: number;
     asistenciaPorcentaje: number | null;
+    condicionFinal: CondicionFinal | null;
   };
 }
 
@@ -317,7 +321,7 @@ export default function AlumnoDetalle() {
       </header>
 
       {totales ? (
-        <section aria-label={t("agenda.studentSummary")} className="mb-8 grid gap-4 sm:grid-cols-4">
+        <section aria-label={t("agenda.studentSummary")} className="mb-8 grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
           <Stat
             label={t("agenda.worksPresented")}
             value={`${totales.practicosPresentados}/${totales.practicosTotales}`}
@@ -330,6 +334,10 @@ export default function AlumnoDetalle() {
           <Stat
             label={t("agenda.attendancePercent")}
             value={totales.asistenciaPorcentaje === null ? "—" : `${totales.asistenciaPorcentaje}%`}
+          />
+          <Stat
+            label={t("agenda.finalCondition")}
+            value={totales.condicionFinal ? t(finalConditionLabels[totales.condicionFinal]) : "—"}
           />
         </section>
       ) : null}
@@ -352,7 +360,17 @@ export default function AlumnoDetalle() {
                 <article key={work.id} className="py-4">
                   <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                     <div>
-                      <h3 className="font-medium">{work.title}</h3>
+                      <h3 className="font-medium">
+                        {work.githubUrl ? (
+                          <a
+                            href={work.githubUrl}
+                            className="inline-flex items-center gap-1.5 rounded-sm text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {work.title}
+                            <IconBrandGithub aria-hidden="true" className="size-4 shrink-0" />
+                          </a>
+                        ) : work.title}
+                      </h3>
                       <p className="text-xs text-muted-foreground">
                         {work.date ?? t("agenda.noRequestedDate")}
                         {work.graded ? ` · ${t("agenda.withOptionalGrade")}` : ""}

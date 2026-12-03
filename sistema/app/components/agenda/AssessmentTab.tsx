@@ -1,6 +1,8 @@
 import { callAction, useActionMutation, useActionQuery } from "@agent-native/core/client/hooks";
 import { useT } from "@agent-native/core/client/i18n";
+import { Badge } from "@agent-native/toolkit/ui/badge";
 import {
+  IconCalculator,
   IconCalendarEvent,
   IconChecklist,
   IconChevronDown,
@@ -12,8 +14,8 @@ import {
   IconTrash,
   IconX,
 } from "@tabler/icons-react";
-import { useEffect, useMemo, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
@@ -23,14 +25,19 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { finalConditionLabels } from "@/lib/final-condition";
 import { parseStudentGroupSearch } from "@/lib/student-group-search";
 import { cn } from "@/lib/utils";
 import type { ResultadoBajarTp } from "../../../server/agenda/bajar-tp";
+import type { calcularResultadoFinal } from "../../../server/agenda/calcular-resultado-final";
+import type { InformeComprobacion, TrabajoComprobable } from "../../../server/agenda/comprobar-tp1";
+import type { CondicionFinal } from "../../../server/db/schema";
 
 type WorkStatus = "pendiente" | "error" | "falla" | "presentado";
 
@@ -57,6 +64,7 @@ interface WorkRow {
     assessmentId: string;
     status: WorkStatus;
     score: number | null;
+    condicionFinal: CondicionFinal | null;
   }>;
 }
 
@@ -69,6 +77,16 @@ interface PublishStatementResult {
   copied: number;
   existing: number;
 }
+
+interface InformeVisible {
+  id: number;
+  titulo: string;
+  comprobacion?: InformeComprobacion;
+  mensaje?: string;
+  error?: string;
+}
+
+const CHECK_TIMEOUT_MS = 900_000;
 
 const selectClass =
   "h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -116,8 +134,66 @@ function formatDate(value: string | null) {
   }).format(new Date(`${value}T12:00:00`));
 }
 
+function InformeDeTrabajo({ informe, alumnos, cerrar }: {
+  informe: InformeVisible;
+  alumnos: ReadonlyMap<string, string>;
+  cerrar: () => void;
+}) {
+  const t = useT();
+  const resultados = informe.comprobacion?.results.filter((fila) =>
+    fila.error || fila.previousStatus !== fila.status,
+  );
+  const etiquetaEstado = (estado: WorkStatus) => t(WORK_OPTIONS.find(({ value }) => value === estado)?.labelKey ?? estado);
+  return (
+    <article className="rounded-md border border-border p-3 text-sm">
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="self-center font-medium">{informe.titulo}</h3>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-8 shrink-0"
+          aria-label={t("agenda.dismissCheckReport", { title: informe.titulo })}
+          title={t("agenda.dismissCheckReport", { title: informe.titulo })}
+          onClick={cerrar}
+        >
+          <IconX aria-hidden="true" />
+        </Button>
+      </div>
+      {informe.comprobacion ? (
+        <p className="text-muted-foreground">{t("agenda.checkReportCounts", {
+          updated: informe.comprobacion.updated,
+          unchanged: informe.comprobacion.unchanged,
+          failed: informe.comprobacion.failed,
+        })}</p>
+      ) : null}
+      {informe.mensaje ? <p>{informe.mensaje}</p> : null}
+      {informe.error ? <p className="text-destructive">{informe.error}</p> : null}
+      {resultados?.length ? (
+        <ul className="mt-2 max-h-64 divide-y divide-border overflow-y-auto rounded-md border px-2">
+          {resultados.map((fila) => (
+            <li key={fila.legajo} className="py-1.5">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-medium">
+                  {fila.legajo}{alumnos.has(fila.legajo) ? ` · ${alumnos.get(fila.legajo)}` : ""}
+                </span>
+                {fila.error ? <span className="text-destructive">{fila.error}</span> : null}
+                {!fila.error && fila.previousStatus && fila.status ? (
+                  <span>{etiquetaEstado(fila.previousStatus)} → {etiquetaEstado(fila.status)}</span>
+                ) : null}
+              </div>
+              {fila.detalle ? <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{fila.detalle}</p> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </article>
+  );
+}
+
 export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practico" | "parcial" }) {
   const t = useT();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedWorkId = searchParams.get("trabajo") ?? "";
   const courseFilter = courseId ?? searchParams.get("curso") ?? "all";
@@ -150,26 +226,41 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
   });
   const [prResult, setPrResult] = useState<ResultadoBajarTp | null>(null);
   const setResult = useActionMutation("set-assessment-result");
-  const checkTp1 = useActionMutation("comprobar-tp1");
-  const checkTp2 = useActionMutation("comprobar-tp2");
-  const checkTp3 = useActionMutation("comprobar-tp3");
-  const checkTp4 = useActionMutation("comprobar-tp4");
-  const checking = checkTp1.isPending || checkTp2.isPending || checkTp3.isPending || checkTp4.isPending;
-  const [checkDetails, setCheckDetails] = useState<Array<{ legajo: string; detalle?: string }>>([]);
-  const [checkErrors, setCheckErrors] = useState<Array<{ legajo: string; error?: string }>>([]);
+  const checkWork = useMutation({
+    mutationFn: ({ trabajo, ...args }: { trabajo: TrabajoComprobable; assessmentId: string; legajos: string[] }) =>
+      callAction<InformeComprobacion>(`comprobar-${trabajo}`, args, { timeoutMs: CHECK_TIMEOUT_MS }),
+    onSettled: () => { void queryClient.invalidateQueries({ queryKey: ["action"] }); },
+    retry: false,
+  });
+  const finalResult = useMutation({
+    mutationFn: () => callAction<Awaited<ReturnType<typeof calcularResultadoFinal>>>(
+      "calcular-resultado-final", {}, { timeoutMs: CHECK_TIMEOUT_MS },
+    ),
+    onSettled: () => { void queryClient.invalidateQueries({ queryKey: ["action"] }); },
+    retry: false,
+  });
+  const checking = checkWork.isPending;
+  const updatingWorkResults = checking || finalResult.isPending;
+  const [informes, setInformes] = useState<InformeVisible[]>([]);
+  const informeId = useRef(0);
 
   const works = data?.assessments ?? [];
   const rows = data?.rows ?? [];
+  const alumnosPorLegajo = useMemo(() => new Map(rows.map((row) => [
+    row.legajo, `${row.apellido}, ${row.nombre}`,
+  ])), [rows]);
   const courses = courseData?.courses ?? [];
   const selectedWork = works.find((work) => work.id === selectedWorkId) ?? null;
-  const checkableWork = selectedWork?.title.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const normalizedWork = selectedWork?.title.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const checkableWork = normalizedWork === "tp1" || normalizedWork === "tp2" || normalizedWork === "tp3" || normalizedWork === "tp4"
+    ? normalizedWork : undefined;
   const checkLabels = checkableWork === "tp4"
-    ? { action: "agenda.checkTp4", pending: "agenda.checkingTp4", hint: "agenda.checkTp4Hint", done: "agenda.tp4Checked" }
+    ? { action: "agenda.checkTp4", pending: "agenda.checkingTp4", hint: "agenda.checkTp4Hint" }
     : checkableWork === "tp3"
-    ? { action: "agenda.checkTp3", pending: "agenda.checkingTp3", hint: "agenda.checkTp3Hint", done: "agenda.tp3Checked" }
+    ? { action: "agenda.checkTp3", pending: "agenda.checkingTp3", hint: "agenda.checkTp3Hint" }
     : checkableWork === "tp2"
-      ? { action: "agenda.checkTp2", pending: "agenda.checkingTp2", hint: "agenda.checkTp2Hint", done: "agenda.tp2Checked" }
-      : { action: "agenda.checkTp1", pending: "agenda.checkingTp1", hint: "agenda.checkTp1Hint", done: "agenda.tp1Checked" };
+    ? { action: "agenda.checkTp2", pending: "agenda.checkingTp2", hint: "agenda.checkTp2Hint" }
+    : { action: "agenda.checkTp1", pending: "agenda.checkingTp1", hint: "agenda.checkTp1Hint" };
   const visibleRows = useMemo(() => {
     const group = parseStudentGroupSearch(studentQuery);
     const terms = normalizeStudentSearch(studentQuery)
@@ -225,13 +316,13 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
   useEffect(() => {
     setStatusFilter("todos");
     setShowApprovalCodes(false);
-    setCheckErrors([]);
-    setCheckDetails([]);
   }, [selectedWorkId]);
 
   function cellFor(row: WorkRow) {
     return row.cells.find((cell) => cell.assessmentId === selectedWork?.id);
   }
+
+  const showFinalCondition = rows.some((row) => cellFor(row)?.condicionFinal);
 
   const summary = useMemo(() => {
     const counts: Record<WorkStatus, number> = {
@@ -338,27 +429,19 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
     );
   }
 
+  function agregarInformes(nuevos: Omit<InformeVisible, "id">[]) {
+    const entradas = nuevos.map((informe) => ({ ...informe, id: ++informeId.current }));
+    setInformes((anteriores) => [...entradas, ...anteriores]);
+  }
+
   function handleCheckWork() {
-    if (!selectedWork || !filteredRows.length) return;
-    setCheckErrors([]);
-    setCheckDetails([]);
-    const mutation = checkableWork === "tp4" ? checkTp4 : checkableWork === "tp3" ? checkTp3 : checkableWork === "tp2" ? checkTp2 : checkTp1;
-    mutation.mutate(
-      { assessmentId: selectedWork.id, legajos: filteredRows.map((row) => row.legajo) },
+    if (!selectedWork || !checkableWork || !filteredRows.length || updatingWorkResults) return;
+    const titulo = t("agenda.checkReportTitle", { work: checkableWork.toUpperCase() });
+    checkWork.mutate(
+      { trabajo: checkableWork, assessmentId: selectedWork.id, legajos: filteredRows.map((row) => row.legajo) },
       {
-        onSuccess: (value) => {
-          const result = value as {
-            updated: number;
-            failed: number;
-            results: Array<{ legajo: string; error?: string; detalle?: string }>;
-          };
-          setCheckErrors(result.results.filter((row) => row.error));
-          setCheckDetails(result.results.filter((row) => row.detalle));
-          const message = t(checkLabels.done, { count: result.updated });
-          if (result.failed) toast.warning(`${message} ${t("agenda.checkFailures", { count: result.failed })}`);
-          else toast.success(message);
-        },
-        onError: (error) => toast.error(error.message),
+        onSuccess: (comprobacion) => agregarInformes([{ titulo, comprobacion }]),
+        onError: (error) => agregarInformes([{ titulo, error: error.message }]),
       },
     );
   }
@@ -378,6 +461,27 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
     });
   }
 
+  function handleCalculateFinalResult() {
+    if (updatingWorkResults) return;
+    const titulo = t("agenda.finalResultReportTitle");
+    finalResult.mutate(undefined, {
+      onSuccess: (value) => {
+        const comprobaciones = value.informes.map((item) => ({
+          titulo: t("agenda.checkReportTitle", { work: item.trabajo.toUpperCase() }),
+          ...("error" in item ? { error: item.error } : { comprobacion: item.informe }),
+        }));
+        if (value.status === "blocked") {
+          agregarInformes([...comprobaciones, { titulo, error: value.error }]);
+        } else {
+          const { assessmentId, total, libre, regular, promocionado } = value;
+          agregarInformes([...comprobaciones, { titulo, mensaje: t("agenda.finalResultsSaved", { total, libre, regular, promocionado }) }]);
+          selectWork(assessmentId);
+        }
+      },
+      onError: (error) => agregarInformes([{ titulo, error: error.message }]),
+    });
+  }
+
   function setStatus(row: WorkRow, status: WorkStatus) {
     if (!selectedWork) return;
     setResult.mutate(
@@ -387,9 +491,11 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
   }
 
   function saveScore(row: WorkRow, raw: string) {
-    if (!selectedWork) return;
+    if (!selectedWork || updatingWorkResults) return;
+    const cell = cellFor(row);
     const trimmed = raw.trim();
     if (!trimmed) {
+      if (cell?.score == null) return;
       setResult.mutate(
         { assessmentId: selectedWork.id, legajo: row.legajo, score: null },
         { onError: (error) => toast.error(error.message) },
@@ -401,7 +507,8 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
       toast.error(t("agenda.invalidScore"));
       return;
     }
-    const current = cellFor(row)?.status ?? "pendiente";
+    if (cell?.score === score) return;
+    const current = cell?.status ?? "pendiente";
     setResult.mutate(
       {
         assessmentId: selectedWork.id,
@@ -505,16 +612,16 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
               ) : null}
               <DropdownMenuItem
                 onSelect={handleBajarTp}
-                disabled={downloadTp.isPending || checking}
+                disabled={downloadTp.isPending || updatingWorkResults}
                 title={t("agenda.downloadTpHint")}
               >
                 <IconGitPullRequest aria-hidden="true" />
                 {t(downloadTp.isPending ? "agenda.downloadingTp" : "agenda.downloadTp")}
               </DropdownMenuItem>
-              {checkableWork === "tp1" || checkableWork === "tp2" || checkableWork === "tp3" || checkableWork === "tp4" ? (
+              {checkableWork ? (
                 <DropdownMenuItem
                   onSelect={handleCheckWork}
-                  disabled={checking || downloadTp.isPending || setResult.isPending || filteredRows.length === 0}
+                  disabled={updatingWorkResults || downloadTp.isPending || setResult.isPending || filteredRows.length === 0}
                   title={t(checkLabels.hint)}
                 >
                   <IconChecklist aria-hidden="true" />
@@ -523,6 +630,16 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
                     : t(checkLabels.action, { count: filteredRows.length })}
                 </DropdownMenuItem>
               ) : null}
+              <DropdownMenuGroup>
+                <DropdownMenuItem
+                  onSelect={handleCalculateFinalResult}
+                  disabled={updatingWorkResults || downloadTp.isPending || setResult.isPending || rows.length === 0}
+                  title={t("agenda.calculateFinalResultHint")}
+                >
+                  <IconCalculator aria-hidden="true" />
+                  {t(finalResult.isPending ? "agenda.calculatingFinalResult" : "agenda.calculateFinalResult")}
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
               <DropdownMenuItem
                 onSelect={handlePublishStatement}
                 disabled={!selectedWork || publishStatement.isPending}
@@ -565,29 +682,24 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
           {t("agenda.checkingTp1Hint")}
         </p>
       ) : null}
+      {finalResult.isPending ? (
+        <p role="status" className="mb-4 text-sm text-muted-foreground">
+          {t("agenda.calculatingFinalResult")}
+        </p>
+      ) : null}
       {checkableWork === "tp2" || checkableWork === "tp3" || checkableWork === "tp4" ? (
         <p className="mb-4 text-sm text-muted-foreground">{t(checkLabels.hint)}</p>
       ) : null}
-      {checkDetails.length > 0 ? (
-        <details className="mb-4 rounded-md border p-3 text-sm">
-          <summary className="cursor-pointer">{t("agenda.checkDetails")}</summary>
-          <ul className="mt-2 list-inside list-disc">
-            {checkDetails.map(result => <li key={result.legajo} className="whitespace-pre-wrap break-words">{result.legajo}: {result.detalle}</li>)}
-          </ul>
-        </details>
-      ) : null}
-      {checkErrors.length > 0 ? (
-        <div role="alert" className="mb-4 rounded-md border border-destructive/30 p-3 text-sm">
-          <p className="font-medium">{t("agenda.tp1CheckErrors")}</p>
-          <ul className="mt-2 list-inside list-disc">
-            {checkErrors.map((result) => (
-              <li key={result.legajo}>
-                {result.legajo}: {result.error}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <div aria-live="polite" className={informes.length ? "mb-4 grid gap-2" : undefined}>
+        {informes.map((informe) => (
+          <InformeDeTrabajo
+            key={informe.id}
+            informe={informe}
+            alumnos={alumnosPorLegajo}
+            cerrar={() => setInformes((actuales) => actuales.filter(({ id }) => id !== informe.id))}
+          />
+        ))}
+      </div>
 
       {showCreate ? (
         <form
@@ -829,9 +941,14 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
                           href={`/alumnos/${row.legajo}`}
                           className="min-w-0"
                           details={
-                            <span className="mt-1 block text-xs text-muted-foreground">
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                               {row.course.commission ?? row.course.name}
-                            </span>
+                              {cell?.condicionFinal ? (
+                                <Badge variant="secondary" title={t("agenda.finalConditionHint")}>
+                                  {t(finalConditionLabels[cell.condicionFinal])}
+                                </Badge>
+                              ) : null}
+                            </div>
                           }
                         />
                         {selectedWork.graded ? (
@@ -839,7 +956,7 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
                             key={`${selectedWork.id}:${row.legajo}:${cell?.score ?? ""}:mobile`}
                             type="text"
                             inputMode="decimal"
-                            disabled={checking}
+                            disabled={updatingWorkResults}
                             defaultValue={cell?.score ?? ""}
                             aria-label={t("agenda.scoreOf", { name: fullName })}
                             onBlur={(event) => saveScore(row, event.target.value)}
@@ -863,7 +980,7 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
                               type="button"
                               aria-pressed={active}
                               onClick={() => setStatus(row, option.value)}
-                              disabled={checking}
+                              disabled={updatingWorkResults}
                               className={cn(
                                 "min-h-10 rounded-md border px-2 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                 active
@@ -900,6 +1017,11 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
                           {t("agenda.grade")}
                         </th>
                       ) : null}
+                      {showFinalCondition ? (
+                        <th scope="col" className="whitespace-nowrap px-3 py-2.5 font-medium" title={t("agenda.finalConditionHint")}>
+                          {t("agenda.finalCondition")}
+                        </th>
+                      ) : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -934,7 +1056,7 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
                                       type="button"
                                       aria-pressed={active}
                                       onClick={() => setStatus(row, option.value)}
-                                      disabled={checking}
+                                      disabled={updatingWorkResults}
                                       className={cn(
                                         "min-h-9 rounded-md border px-2.5 text-xs font-medium outline-none transition-[background-color,border-color,color] focus-visible:ring-2 focus-visible:ring-ring",
                                         active
@@ -955,7 +1077,7 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
                                 key={`${selectedWork.id}:${row.legajo}:${cell?.score ?? ""}`}
                                 type="text"
                                 inputMode="decimal"
-                                disabled={checking}
+                                disabled={updatingWorkResults}
                                 defaultValue={cell?.score ?? ""}
                                 aria-label={t("agenda.scoreOf", { name: fullName })}
                                 onBlur={(event) => saveScore(row, event.target.value)}
@@ -964,6 +1086,13 @@ export function AssessmentTab({ courseId }: { courseId?: string; kind?: "practic
                                 }}
                                 className="mx-auto h-8 w-16 text-center tabular-nums"
                               />
+                            </td>
+                          ) : null}
+                          {showFinalCondition ? (
+                            <td className="px-3 py-2">
+                              {cell?.condicionFinal ? (
+                                <Badge variant="secondary">{t(finalConditionLabels[cell.condicionFinal])}</Badge>
+                              ) : "—"}
                             </td>
                           ) : null}
                         </tr>

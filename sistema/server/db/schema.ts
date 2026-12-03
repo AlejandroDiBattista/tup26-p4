@@ -161,6 +161,9 @@ export const assessments = table(
   }),
 );
 
+export const CONDICIONES_FINALES = ["libre", "regular", "promocionado"] as const;
+export type CondicionFinal = (typeof CONDICIONES_FINALES)[number];
+
 /**
  * Estado y nota opcional de un alumno en un trabajo práctico.
  */
@@ -174,6 +177,8 @@ export const assessmentResults = table(
     /** Campo heredado para compatibilidad con la versión anterior. */
     submitted: integer("submitted", { mode: "boolean" }),
     score: real("score"),
+    /** Se guarda al calcular el resultado final, en la fila del segundo parcial. */
+    condicionFinal: text("condicion_final", { enum: CONDICIONES_FINALES }),
     ownerEmail: text("owner_email").notNull(),
     createdAt: text("created_at").notNull().default(now()),
     updatedAt: text("updated_at").notNull().default(now()),

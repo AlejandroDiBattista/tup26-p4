@@ -33,6 +33,7 @@ it("descarga entregas y conserva cambios locales ajenos; luego verifica que est√
   await commit(remote, "agenda.html", "entrega\n".repeat(100));
   const target = await git(remote, ["rev-parse", "HEAD"]);
   expect(await sincronizarRepositorio(local, "main", remote)).toMatchObject({ status: "updated", commit: target });
+  expect(await git(local, ["rev-parse", "refs/remotes/origin/main"])).toBe(target);
   expect(await readFile(path.join(local, "agenda.html"), "utf8")).toBe("entrega\n".repeat(100));
   expect(await readFile(path.join(local, "sistema.txt"), "utf8")).toBe("cambio local sin commit\n");
   expect(await sincronizarRepositorio(local, "main", remote)).toMatchObject({ status: "current", commit: target });

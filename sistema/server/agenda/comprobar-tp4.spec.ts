@@ -17,7 +17,10 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getAssessment).mockResolvedValue({ title: "TP 4" } as never);
   vi.mocked(listStudents).mockResolvedValue([{ legajo: "100" }, { legajo: "101" }] as never);
-  vi.mocked(assessmentGrid).mockResolvedValue({ rows: [
+  vi.mocked(assessmentGrid).mockResolvedValueOnce({ rows: [
+    { legajo: "100", cells: [{ assessmentId: "tp4", status: "falla" }] },
+    { legajo: "101", cells: [{ assessmentId: "tp4", status: "pendiente" }] },
+  ] } as never).mockResolvedValue({ rows: [
     { legajo: "100", cells: [{ assessmentId: "tp4", status: "presentado" }] },
     { legajo: "101", cells: [{ assessmentId: "tp4", status: "pendiente" }] },
   ] } as never);
@@ -33,7 +36,7 @@ it("la acción usa el docente autenticado y lee los archivos directamente", asyn
   expect(leer).toHaveBeenCalledExactlyOnceWith("100", path.resolve("../practicos"));
   expect(getAssessment).toHaveBeenCalledWith("teacher@example.test", "tp4");
   expect(setAssessmentResult).toHaveBeenCalledExactlyOnceWith("teacher@example.test", {
-    assessmentId: "tp4", legajo: "100", status: "presentado",
+    assessmentId: "tp4", legajo: "100", status: "presentado", expectedStatus: "falla",
   });
 });
 it("guarda y verifica solo los seleccionados, deduplicando y conservando el detalle", async () => {
@@ -43,9 +46,9 @@ it("guarda y verifica solo los seleccionados, deduplicando y conservando el deta
   }));
   const result = await comprobarTp4("teacher@example.test", "tp4", ["100", "100", "101"], ejecutar);
   expect(ejecutar).toHaveBeenCalledTimes(2);
-  expect(setAssessmentResult).toHaveBeenCalledTimes(2);
-  expect(result).toMatchObject({ updated: 2, failed: 0 });
-  expect(result.results).toContainEqual({ legajo: "101", status: "pendiente", detalle: "Falta MiniCRM.html." });
+  expect(setAssessmentResult).toHaveBeenCalledTimes(1);
+  expect(result).toMatchObject({ updated: 1, unchanged: 1, failed: 0 });
+  expect(result.results).toContainEqual({ legajo: "101", previousStatus: "pendiente", status: "pendiente", detalle: "Falta MiniCRM.html." });
 });
 it("rechaza otro TP, una selección vacía y alumnos fuera del padrón antes de escribir", async () => {
   const ejecutar = vi.fn();

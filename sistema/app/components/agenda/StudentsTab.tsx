@@ -2,17 +2,15 @@ import { callAction, useActionMutation, useActionQuery } from "@agent-native/cor
 import { useT } from "@agent-native/core/client/i18n";
 import {
   IconAddressBook,
-  IconBrandGithub,
   IconChevronDown,
   IconDownload,
   IconPlus,
   IconSearch,
-  IconTrash,
   IconUsers,
   IconX,
 } from "@tabler/icons-react";
-import { useMemo, useState } from "react";
-import { Link } from "react-router";
+import { type MouseEvent, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 
 import { InlineEdit } from "@/components/agenda/InlineEdit";
@@ -26,9 +24,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { finalConditionLabels } from "@/lib/final-condition";
 import { parseStudentGroupSearch } from "@/lib/student-group-search";
-import { studentPhotoUrl } from "@/lib/student-photo";
 import { cn } from "@/lib/utils";
+import type { CondicionFinal } from "../../../server/db/schema.js";
 
 interface Course {
   id: string;
@@ -44,20 +43,27 @@ interface Student {
   nombre: string;
   telefono: string | null;
   github: string | null;
-  esColaborador: boolean;
   grupo: number | null;
   clasesPresentes: number;
   course: Course;
 }
 
 type WorkStatus = "pendiente" | "error" | "falla" | "presentado";
-type StudentFilter = "todos" | "invitacionPendiente" | "sinFotos";
+type StudentFilter = "todos" | CondicionFinal;
+const STUDENT_FILTERS = ["todos", "libre", "regular", "promocionado"] as const;
 
 interface WorkGrid {
+  primerParcialId: string | null;
+  segundoParcialId: string | null;
   assessments: Array<{ id: string; title: string }>;
   rows: Array<{
     legajo: string;
-    cells: Array<{ assessmentId: string; status: WorkStatus }>;
+    cells: Array<{
+      assessmentId: string;
+      status: WorkStatus;
+      score: number | null;
+      condicionFinal: CondicionFinal | null;
+    }>;
   }>;
 }
 
@@ -104,42 +110,6 @@ const STATUS_ICONS: Record<WorkStatus, string> = {
   presentado: "🟢",
 };
 
-function GithubStatus({ student, onToggle, pending }: {
-  student: Student;
-  onToggle: () => void;
-  pending: boolean;
-}) {
-  const t = useT();
-  const hasAccount = Boolean(student.github?.trim());
-  const label = !hasAccount
-    ? "Sin cuenta de GitHub registrada"
-    : student.esColaborador
-      ? "Colaborador del repositorio en GitHub"
-      : t("agenda.pendingInvitation");
-  const buttonLabel = hasAccount
-    ? t(student.esColaborador ? "agenda.markInvitationPending" : "agenda.markCollaborator")
-    : label;
-  return (
-    <button
-      type="button"
-      title={buttonLabel}
-      aria-label={buttonLabel}
-      disabled={!hasAccount || pending}
-      onClick={onToggle}
-      className="inline-flex shrink-0 rounded-sm p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring enabled:cursor-pointer enabled:hover:bg-muted disabled:cursor-default"
-    >
-      <IconBrandGithub
-        aria-hidden="true"
-        className={cn("size-4", !hasAccount
-          ? "text-red-600 dark:text-red-400"
-          : student.esColaborador
-            ? "text-green-600 dark:text-green-400"
-            : "text-yellow-600 dark:text-yellow-400")}
-      />
-    </button>
-  );
-}
-
 export function StudentsTab({
   courseId,
   showExports = false,
@@ -148,12 +118,12 @@ export function StudentsTab({
   showExports?: boolean;
 }) {
   const t = useT();
+  const navigate = useNavigate();
   const [form, setForm] = useState(EMPTY);
   const [showForm, setShowForm] = useState(false);
   const [query, setQuery] = useState("");
   const [courseFilter, setCourseFilter] = useState(courseId ?? "all");
   const [studentFilter, setStudentFilter] = useState<StudentFilter>("todos");
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
 
   const { data, isLoading } = useActionQuery<{ students: Student[] }>(
@@ -166,21 +136,41 @@ export function StudentsTab({
     courseId ? { course: courseId } : {},
   );
   const upsert = useActionMutation("upsert-student");
-  const remove = useActionMutation("delete-student");
 
   const courses = courseData?.courses ?? [];
   const students = data?.students ?? [];
+  const workByLegajo = useMemo(
+    () => new Map(workData?.rows.map((row) => [row.legajo, row])),
+    [workData],
+  );
+  const finalConditionByLegajo = useMemo(() => {
+    const segundoParcialId = workData?.segundoParcialId;
+    return new Map(workData?.rows.map(({ legajo, cells }) => [
+      legajo,
+      cells.find((cell) => cell.assessmentId === segundoParcialId)?.condicionFinal,
+    ]));
+  }, [workData]);
 
   function practicosFor(student: Student) {
     if (!workData) return "…";
     if (workData.assessments.length === 0) return "—";
-    const row = workData.rows.find((item) => item.legajo === student.legajo);
+    const row = workByLegajo.get(student.legajo);
     return workData.assessments
       .map((assessment) => {
         const status = row?.cells.find((cell) => cell.assessmentId === assessment.id)?.status;
         return STATUS_ICONS[status ?? "pendiente"];
       })
       .join("");
+  }
+
+  function notaParcial(legajo: string, assessmentId: string | null | undefined) {
+    const score = workByLegajo.get(legajo)?.cells.find((cell) => cell.assessmentId === assessmentId)?.score;
+    return score?.toFixed(1) ?? "—";
+  }
+
+  function finalResultFor(legajo: string) {
+    const condition = finalConditionByLegajo.get(legajo);
+    return condition ? t(finalConditionLabels[condition]) : "—";
   }
 
   const visibleStudents = useMemo(() => {
@@ -203,22 +193,20 @@ export function StudentsTab({
     });
   }, [courseFilter, query, students, t]);
 
-  const studentFilterCounts = useMemo(
-    () => ({
-      todos: visibleStudents.length,
-      invitacionPendiente: visibleStudents.filter((student) => Boolean(student.github?.trim()) && !student.esColaborador).length,
-      sinFotos: visibleStudents.filter((student) => !studentPhotoUrl(student.legajo)).length,
-    }),
-    [visibleStudents],
-  );
-
-  const filteredStudents = useMemo(() => {
-    if (studentFilter === "todos") return visibleStudents;
-    if (studentFilter === "invitacionPendiente") {
-      return visibleStudents.filter((student) => Boolean(student.github?.trim()) && !student.esColaborador);
+  const studentsByFilter = useMemo(() => {
+    const groups: Record<StudentFilter, Student[]> = {
+      todos: visibleStudents,
+      libre: [],
+      regular: [],
+      promocionado: [],
+    };
+    for (const student of visibleStudents) {
+      const condition = finalConditionByLegajo.get(student.legajo);
+      if (condition) groups[condition].push(student);
     }
-    return visibleStudents.filter((student) => !studentPhotoUrl(student.legajo));
-  }, [studentFilter, visibleStudents]);
+    return groups;
+  }, [visibleStudents, finalConditionByLegajo]);
+  const filteredStudents = studentsByFilter[studentFilter];
 
   async function handleExport(action: "exportar-alumnos-md" | "exportar-alumnos-vcard") {
     setIsExporting(true);
@@ -278,7 +266,7 @@ export function StudentsTab({
 
   function saveField(
     student: Student,
-    field: "apellido" | "nombre" | "telefono" | "github",
+    field: "apellido" | "nombre",
     value: string,
   ) {
     upsert.mutate(
@@ -287,29 +275,11 @@ export function StudentsTab({
     );
   }
 
-  function confirmDelete(student: Student) {
-    remove.mutate(
-      { legajo: student.legajo },
-      {
-        onSuccess: () => {
-          setPendingDelete(null);
-          toast.success(t("agenda.studentDeleted"));
-        },
-        onError: (error) => toast.error(error.message),
-      },
-    );
-  }
-
-  function toggleCollaborator(student: Student) {
-    if (!student.github?.trim() || upsert.isPending) return;
-    const esColaborador = !student.esColaborador;
-    upsert.mutate(
-      { legajo: student.legajo, esColaborador },
-      {
-        onSuccess: () => toast.success(t(esColaborador ? "agenda.collaboratorSaved" : "agenda.invitationPendingSaved")),
-        onError: (error) => toast.error(error.message),
-      },
-    );
+  function openStudentRow(event: MouseEvent<HTMLElement>, legajo: string) {
+    if (event.defaultPrevented || !(event.target instanceof Element)) return;
+    if (event.target.closest("a, button, input, select, textarea, label, [contenteditable]")) return;
+    if (window.getSelection()?.isCollapsed === false) return;
+    void navigate(`/alumnos/${legajo}`);
   }
 
   return (
@@ -473,13 +443,7 @@ export function StudentsTab({
           role="group"
           aria-label={t("agenda.studentFilters")}
         >
-          {(
-            [
-              ["todos", "agenda.allStatuses"],
-              ["invitacionPendiente", "agenda.pendingInvitation"],
-              ["sinFotos", "agenda.withoutPhotos"],
-            ] as const
-          ).map(([filter, labelKey]) => {
+          {STUDENT_FILTERS.map((filter) => {
             const active = studentFilter === filter;
             return (
               <button
@@ -494,8 +458,8 @@ export function StudentsTab({
                     : "border-transparent text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground",
                 )}
               >
-                {t(labelKey)}
-                <span className="font-mono tabular-nums">{studentFilterCounts[filter]}</span>
+                {t(filter === "todos" ? "agenda.allStatuses" : finalConditionLabels[filter])}
+                <span className="font-mono tabular-nums">{studentsByFilter[filter].length}</span>
               </button>
             );
           })}
@@ -522,10 +486,13 @@ export function StudentsTab({
         <>
           <div className="divide-y divide-border border-y border-border sm:hidden">
             {filteredStudents.map((student) => {
-              const deleting = pendingDelete === student.legajo;
               const fullName = `${student.apellido}, ${student.nombre}`;
               return (
-                <article key={student.id} className="py-4">
+                <article
+                  key={student.id}
+                  className="cursor-pointer py-4"
+                  onClick={(event) => openStudentRow(event, student.legajo)}
+                >
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <StudentIdentity
                       legajo={student.legajo}
@@ -549,78 +516,24 @@ export function StudentsTab({
                     >
                       {practicosFor(student)}
                     </dd>
-                    <dt className="text-muted-foreground">{t("agenda.telefono")}</dt>
-                    <dd>
-                      <InlineEdit
-                        value={student.telefono ?? ""}
-                        onSave={(value) => saveField(student, "telefono", value)}
-                        label={t("agenda.telefono")}
-                        emptyText="—"
-                      />
-                    </dd>
-                    <dt className="flex items-center gap-1.5 text-muted-foreground">
-                      <GithubStatus student={student} onToggle={() => toggleCollaborator(student)} pending={upsert.isPending} />
-                      {t("agenda.github")}
-                    </dt>
-                    <dd>
-                      <InlineEdit
-                        value={student.github ?? ""}
-                        onSave={(value) => saveField(student, "github", value)}
-                        label={t("agenda.github")}
-                        emptyText="—"
-                      />
-                    </dd>
+                    <dt className="text-muted-foreground">P1</dt>
+                    <dd className="tabular-nums">{notaParcial(student.legajo, workData?.primerParcialId)}</dd>
+                    <dt className="text-muted-foreground">P2</dt>
+                    <dd className="tabular-nums">{notaParcial(student.legajo, workData?.segundoParcialId)}</dd>
+                    <dt className="text-muted-foreground">{t("agenda.studentFinalResult")}</dt>
+                    <dd>{finalResultFor(student.legajo)}</dd>
                   </dl>
-                  <div className="mt-3 flex justify-end gap-2">
-                    {deleting ? (
-                      <>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setPendingDelete(null)}
-                        >
-                          {t("agenda.cancel")}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          disabled={remove.isPending}
-                          onClick={() => confirmDelete(student)}
-                        >
-                          {t("agenda.confirmDelete")}
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setPendingDelete(student.legajo)}
-                      >
-                        <IconTrash aria-hidden="true" />
-                        {t("agenda.delete")}
-                      </Button>
-                    )}
-                  </div>
                 </article>
               );
             })}
           </div>
           <div className="hidden overflow-x-auto border-y border-border sm:block">
-            <table className="w-full min-w-[1040px] text-sm">
+            <table className="w-full min-w-[760px] text-sm">
               <caption className="sr-only">{t("agenda.studentsTableCaption")}</caption>
               <thead className="bg-muted/45 text-left">
                 <tr>
                   <th scope="col" className="px-3 py-2.5 font-medium">
                     {t("agenda.studentName")}
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 font-medium">
-                    {t("agenda.telefono")}
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 font-medium">
-                    {t("agenda.github")}
                   </th>
                   <th scope="col" className="px-3 py-2.5 font-medium">
                     {t("agenda.course")}
@@ -634,18 +547,23 @@ export function StudentsTab({
                   <th scope="col" className="px-3 py-2.5 font-medium">
                     {t("agenda.practicos")}
                   </th>
-                  <th scope="col" className="w-36 px-3 py-2.5 text-end font-medium">
+                  <th scope="col" className="w-12 px-2 py-2.5 text-end font-medium">P1</th>
+                  <th scope="col" className="w-12 px-2 py-2.5 text-end font-medium">P2</th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 font-medium">
+                    {t("agenda.studentFinalResult")}
+                  </th>
+                  <th scope="col" className="w-24 px-3 py-2.5 text-end font-medium">
                     {t("agenda.actions")}
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {filteredStudents.map((student) => {
-                  const deleting = pendingDelete === student.legajo;
                   return (
                     <tr
                       key={student.id}
-                      className="border-t border-border align-middle hover:bg-accent/30"
+                      className="cursor-pointer border-t border-border align-middle hover:bg-accent/30"
+                      onClick={(event) => openStudentRow(event, student.legajo)}
                     >
                       <td className="px-3 py-2">
                         <StudentIdentity
@@ -672,25 +590,6 @@ export function StudentsTab({
                           }
                         />
                       </td>
-                      <td className="px-3 py-2 text-muted-foreground">
-                        <InlineEdit
-                          value={student.telefono ?? ""}
-                          onSave={(value) => saveField(student, "telefono", value)}
-                          label={t("agenda.telefono")}
-                          emptyText="—"
-                        />
-                      </td>
-                      <td className="px-3 py-2">
-                        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                          <GithubStatus student={student} onToggle={() => toggleCollaborator(student)} pending={upsert.isPending} />
-                          <InlineEdit
-                            value={student.github ?? ""}
-                            onSave={(value) => saveField(student, "github", value)}
-                            label={t("agenda.github")}
-                            emptyText="—"
-                          />
-                        </span>
-                      </td>
                       <td className="px-3 py-2">
                         <span className="font-medium">
                           {student.course.commission ?? student.course.name}
@@ -706,52 +605,24 @@ export function StudentsTab({
                       >
                         {practicosFor(student)}
                       </td>
+                      <td className="whitespace-nowrap px-2 py-2 text-end tabular-nums">
+                        {notaParcial(student.legajo, workData?.primerParcialId)}
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-2 text-end tabular-nums">
+                        {notaParcial(student.legajo, workData?.segundoParcialId)}
+                      </td>
+                      <td className="px-3 py-2">{finalResultFor(student.legajo)}</td>
                       <td className="px-3 py-2 text-end">
-                        {deleting ? (
-                          <span className="inline-flex items-center gap-1">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setPendingDelete(null)}
-                            >
-                              {t("agenda.cancel")}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="destructive"
-                              size="sm"
-                              disabled={remove.isPending}
-                              onClick={() => confirmDelete(student)}
-                            >
-                              {t("agenda.confirmDelete")}
-                            </Button>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1">
-                            <Button asChild variant="ghost" size="sm">
-                              <Link
-                                to={`/alumnos/${student.legajo}`}
-                                aria-label={t("agenda.openStudent", {
-                                  name: `${student.apellido}, ${student.nombre}`,
-                                })}
-                              >
-                                {t("agenda.openRecord")}
-                              </Link>
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => setPendingDelete(student.legajo)}
-                              aria-label={t("agenda.deleteStudent", {
-                                name: `${student.apellido}, ${student.nombre}`,
-                              })}
-                            >
-                              <IconTrash aria-hidden="true" />
-                            </Button>
-                          </span>
-                        )}
+                        <Button asChild variant="ghost" size="sm">
+                          <Link
+                            to={`/alumnos/${student.legajo}`}
+                            aria-label={t("agenda.openStudent", {
+                              name: `${student.apellido}, ${student.nombre}`,
+                            })}
+                          >
+                            {t("agenda.openRecord")}
+                          </Link>
+                        </Button>
                       </td>
                     </tr>
                   );

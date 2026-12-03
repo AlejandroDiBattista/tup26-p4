@@ -1,33 +1,661 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Agenda</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agenda — Alumnos</title>
   <style>
-    body { margin: 0; padding: 32px 20px; font: 16px sans-serif; background: #f5f6f4; }
-    main { width: 1104px; max-width: 100%; margin: auto; }
-    h1 { margin: 0 0 24px; }
-    ul { display: grid; grid-template-columns: repeat(3, 360px); justify-content: center; gap: 12px; padding: 0; list-style: none; }
-    li { min-width: 0; padding: 20px; border: 1px solid #d9ded9; border-radius: 16px; background: white; text-align: center; }
-    @media (max-width: 1120px) { ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 700px) { ul { grid-template-columns: 1fr; } }
+    :root {
+      --bg: #f6f7f4;
+      --surface: #ffffff;
+      --surface-muted: #f1f3ef;
+      --ink: #171a17;
+      --ink-muted: #5b625a;
+      --border: #dfe4dc;
+      --accent: #181c18;
+      --accent-ink: #ffffff;
+      --star: #1f5c3a;
+      --danger: #b42318;
+      --danger-bg: #fef3f2;
+      --radius-lg: 16px;
+      --radius-md: 10px;
+      --radius-pill: 999px;
+      --shadow-sm: 0 1px 2px rgba(23, 26, 23, 0.05);
+      --shadow-md: 0 14px 34px rgba(23, 26, 23, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 32px 20px 48px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      line-height: 1.45;
+      color: var(--ink);
+      background: var(--bg);
+    }
+
+    main.agenda-shell {
+      width: 1128px;
+      max-width: 100%;
+      margin: 0 auto;
+    }
+
+    header.agenda-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    header.agenda-header h1 {
+      margin: 0;
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .agenda-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .search-box {
+      min-width: 240px;
+    }
+
+    .search-box input[type="search"] {
+      width: 100%;
+      height: 40px;
+      padding: 0 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.95rem;
+      box-shadow: var(--shadow-sm);
+      outline: none;
+    }
+
+    .search-box input[type="search"]::placeholder {
+      color: var(--ink-muted);
+    }
+
+    .search-box input[type="search"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(24, 28, 24, 0.1);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 40px;
+      padding: 0 18px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: var(--surface-muted);
+    }
+
+    .btn.btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .btn.btn-primary:hover {
+      background: #2a302a;
+    }
+
+    .btn.btn-danger {
+      background: var(--surface);
+      border-color: #fecdca;
+      color: var(--danger);
+      margin-right: auto;
+    }
+
+    .btn.btn-danger:hover {
+      background: var(--danger-bg);
+      border-color: var(--danger);
+    }
+
+    section.agenda-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 980px) {
+      section.agenda-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+      section.agenda-grid { grid-template-columns: 1fr; }
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--ink-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+    }
+
+    article.alumno-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      min-width: 0;
+      padding: 20px 22px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+    }
+
+    article.alumno-card:hover {
+      border-color: #c5cec0;
+      box-shadow: 0 4px 14px rgba(23, 26, 23, 0.07);
+    }
+
+    article.alumno-card:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    header.card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .alumno-titulo {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 400;
+      color: var(--ink-muted);
+      word-break: break-word;
+    }
+
+    .alumno-titulo strong {
+      font-weight: 700;
+      color: var(--ink);
+      margin-right: 6px;
+    }
+
+    .fav-btn {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: #8b9489;
+      font-size: 1.25rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .fav-btn:hover {
+      background: var(--surface-muted);
+      color: var(--star);
+    }
+
+    .fav-btn[aria-pressed="true"] {
+      color: var(--star);
+    }
+
+    address.card-contact {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-style: normal;
+    }
+
+    .telefono {
+      font-weight: 600;
+      font-size: 0.94rem;
+      color: var(--ink);
+    }
+
+    .github {
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+      word-break: break-all;
+    }
+
+    footer.card-footer {
+      padding-top: 10px;
+      border-top: 1px solid #eef1ec;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--ink-muted);
+    }
+
+    dialog.alumno-dialog {
+      width: min(560px, calc(100vw - 32px));
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-md);
+      margin: auto;
+    }
+
+    dialog.alumno-dialog::backdrop {
+      background: rgba(23, 26, 23, 0.45);
+      backdrop-filter: blur(2px);
+    }
+
+    form.alumno-form {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .dialog-header {
+      padding: 20px 24px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dialog-header h2 {
+      margin: 0 0 4px;
+      font-size: 1.25rem;
+    }
+
+    .dialog-header p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+    }
+
+    .dialog-body {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px 16px;
+      padding: 20px 24px;
+    }
+
+    @media (max-width: 520px) {
+      .dialog-body { grid-template-columns: 1fr; }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .field input {
+      height: 40px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .field input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(24, 28, 24, 0.1);
+    }
+
+    .form-error {
+      grid-column: 1 / -1;
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--danger-bg);
+      color: var(--danger);
+      font-size: 0.88rem;
+      font-weight: 500;
+    }
+
+    .dialog-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 14px 24px 20px;
+      border-top: 1px solid var(--border);
+    }
   </style>
 </head>
 <body>
-  <main id="app"></main>
+  <main class="agenda-shell">
+    <header class="agenda-header">
+      <h1>Agenda</h1>
+      <div class="agenda-controls">
+        <div class="search-box">
+          <input id="search-input" type="search" aria-label="Buscar alumno" placeholder="Buscar alumno..." />
+        </div>
+        <button id="add-btn" type="button" class="btn btn-primary">+ Agregar</button>
+      </div>
+    </header>
 
-  <script type="module">
-    import { html, reactive, watch } from 'https://esm.sh/@arrow-js/core'
-    import alumnos from './alumnos.json' with { type: 'json' }
+    <section id="cards-grid" class="agenda-grid" aria-live="polite">
+      <p class="empty-state">Cargando alumnos...</p>
+    </section>
 
-    const app = document.getElementById('app')
-    html`
-      <h1>Alumnos</h1>
-      <ul>
-        ${alumnos.map(a => html`<li>${a.nombre} <b>${a.apellido}</b></li>`)}
-      </ul>
-    `(app)
+    <dialog id="alumno-dialog" class="alumno-dialog">
+      <form id="alumno-form" class="alumno-form" method="dialog">
+        <header class="dialog-header">
+          <h2 id="dialog-title">Agregar alumno</h2>
+          <p id="dialog-subtitle">Completá los datos del nuevo alumno.</p>
+        </header>
+
+        <section class="dialog-body">
+          <div class="field">
+            <label for="f-apellido">Apellido</label>
+            <input id="f-apellido" type="text" required />
+          </div>
+          <div class="field">
+            <label for="f-nombre">Nombre</label>
+            <input id="f-nombre" type="text" required />
+          </div>
+          <div class="field">
+            <label for="f-legajo">Legajo</label>
+            <input id="f-legajo" type="text" required />
+          </div>
+          <div class="field">
+            <label for="f-comision">Comisión</label>
+            <input id="f-comision" type="text" required />
+          </div>
+          <div class="field">
+            <label for="f-telefono">Teléfono</label>
+            <input id="f-telefono" type="text" required />
+          </div>
+          <div class="field">
+            <label for="f-github">GitHub</label>
+            <input id="f-github" type="text" required />
+          </div>
+          <p id="form-error" class="form-error" role="alert" hidden></p>
+        </section>
+
+        <footer class="dialog-footer">
+          <button id="delete-btn" type="button" class="btn btn-danger" hidden>Eliminar</button>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+          <button id="cancel-btn" type="button" class="btn">Cancelar</button>
+        </footer>
+      </form>
+    </dialog>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "tp3_agenda_alumnos_v1";
+
+    let alumnos = [];
+    let searchQuery = "";
+    let mode = "create";
+    let editingId = null;
+
+    const gridEl = document.getElementById("cards-grid");
+    const searchEl = document.getElementById("search-input");
+    const addBtn = document.getElementById("add-btn");
+    const dialogEl = document.getElementById("alumno-dialog");
+    const formEl = document.getElementById("alumno-form");
+    const titleEl = document.getElementById("dialog-title");
+    const subtitleEl = document.getElementById("dialog-subtitle");
+    const deleteBtn = document.getElementById("delete-btn");
+    const cancelBtn = document.getElementById("cancel-btn");
+    const errorEl = document.getElementById("form-error");
+
+    const fields = {
+      apellido: document.getElementById("f-apellido"),
+      nombre: document.getElementById("f-nombre"),
+      legajo: document.getElementById("f-legajo"),
+      comision: document.getElementById("f-comision"),
+      telefono: document.getElementById("f-telefono"),
+      github: document.getElementById("f-github"),
+    };
+
+    function normalizeText(v) {
+      return String(v ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+    }
+
+    function compareAlumnos(a, b) {
+      if (Boolean(a.favorito) !== Boolean(b.favorito)) return a.favorito ? -1 : 1;
+      const ap = String(a.apellido ?? "").localeCompare(String(b.apellido ?? ""), "es", { sensitivity: "base" });
+      if (ap !== 0) return ap;
+      const no = String(a.nombre ?? "").localeCompare(String(b.nombre ?? ""), "es", { sensitivity: "base" });
+      if (no !== 0) return no;
+      return Number(a.id ?? 0) - Number(b.id ?? 0);
+    }
+
+    function saveStorage(list) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      } catch {}
+    }
+
+    function renderCards() {
+      const q = normalizeText(searchQuery);
+      const list = alumnos
+        .filter((a) => {
+          if (!q) return true;
+          const hay = [a.apellido, a.nombre, a.legajo, a.comision, a.telefono, a.github]
+            .map(normalizeText)
+            .join(" ");
+          return hay.includes(q);
+        })
+        .sort(compareAlumnos);
+
+      gridEl.innerHTML = "";
+
+      if (list.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "empty-state";
+        empty.textContent = "No hay alumnos para mostrar.";
+        gridEl.appendChild(empty);
+        return;
+      }
+
+      for (const alumno of list) {
+        const isFav = Boolean(alumno.favorito);
+        const gh = String(alumno.github ?? "").replace(/^@+/, "");
+
+        const card = document.createElement("article");
+        card.className = "alumno-card";
+        card.tabIndex = 0;
+        card.setAttribute("aria-label", `${alumno.apellido}, ${alumno.nombre}`);
+
+        const header = document.createElement("header");
+        header.className = "card-header";
+
+        const h2 = document.createElement("h2");
+        h2.className = "alumno-titulo";
+        const strong = document.createElement("strong");
+        strong.textContent = alumno.apellido;
+        h2.appendChild(strong);
+        h2.appendChild(document.createTextNode(` ${alumno.nombre}`));
+
+        const favBtn = document.createElement("button");
+        favBtn.type = "button";
+        favBtn.className = "fav-btn";
+        favBtn.setAttribute("aria-pressed", isFav ? "true" : "false");
+        favBtn.setAttribute("aria-label", isFav ? "Quitar de favoritos" : "Marcar como favorito");
+        favBtn.title = isFav ? "Quitar de favoritos" : "Marcar como favorito";
+        favBtn.textContent = isFav ? "★" : "☆";
+        favBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          alumnos = alumnos.map((item) =>
+            item.id === alumno.id ? { ...item, favorito: !item.favorito } : item
+          );
+          saveStorage(alumnos);
+          renderCards();
+        });
+
+        header.append(h2, favBtn);
+
+        const address = document.createElement("address");
+        address.className = "card-contact";
+
+        const tel = document.createElement("span");
+        tel.className = "telefono";
+        tel.textContent = alumno.telefono;
+
+        const github = document.createElement("span");
+        github.className = "github";
+        github.textContent = `@${gh}`;
+
+        address.append(tel, github);
+
+        const footer = document.createElement("footer");
+        footer.className = "card-footer";
+        footer.textContent = `${alumno.comision} · ${alumno.legajo}`;
+
+        card.append(header, address, footer);
+
+        card.addEventListener("click", () => openEdit(alumno));
+        card.addEventListener("keydown", (e) => {
+          if (e.target !== card) return;
+          if (e.key === "Enter") {
+            e.preventDefault();
+            openEdit(alumno);
+          } else if (e.key === " ") {
+            e.preventDefault();
+            favBtn.click();
+          }
+        });
+
+        gridEl.appendChild(card);
+      }
+    }
+
+    function openCreate() {
+      mode = "create";
+      editingId = null;
+      titleEl.textContent = "Agregar alumno";
+      subtitleEl.textContent = "Completá los datos del nuevo alumno.";
+      deleteBtn.hidden = true;
+      errorEl.hidden = true;
+      errorEl.textContent = "";
+      Object.values(fields).forEach((input) => (input.value = ""));
+      dialogEl.showModal();
+      fields.apellido.focus();
+    }
+
+    function openEdit(alumno) {
+      mode = "edit";
+      editingId = alumno.id;
+      titleEl.textContent = "Editar alumno";
+      subtitleEl.textContent = "Actualizá los datos del alumno.";
+      deleteBtn.hidden = false;
+      errorEl.hidden = true;
+      errorEl.textContent = "";
+      fields.apellido.value = alumno.apellido ?? "";
+      fields.nombre.value = alumno.nombre ?? "";
+      fields.legajo.value = alumno.legajo ?? "";
+      fields.comision.value = alumno.comision ?? "";
+      fields.telefono.value = alumno.telefono ?? "";
+      fields.github.value = alumno.github ?? "";
+      dialogEl.showModal();
+      fields.apellido.focus();
+    }
+
+    searchEl.addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderCards();
+    });
+
+    addBtn.addEventListener("click", openCreate);
+    cancelBtn.addEventListener("click", () => dialogEl.close());
+
+    deleteBtn.addEventListener("click", () => {
+      if (mode !== "edit" || editingId === null) return;
+      alumnos = alumnos.filter((a) => a.id !== editingId);
+      saveStorage(alumnos);
+      dialogEl.close();
+      renderCards();
+    });
+
+    formEl.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const data = {
+        apellido: fields.apellido.value.trim(),
+        nombre: fields.nombre.value.trim(),
+        legajo: fields.legajo.value.trim(),
+        comision: fields.comision.value.trim(),
+        telefono: fields.telefono.value.trim(),
+        github: fields.github.value.trim().replace(/^@+/, ""),
+      };
+
+      if (!data.apellido || !data.nombre || !data.legajo || !data.comision || !data.telefono || !data.github) {
+        errorEl.textContent = "Todos los campos son obligatorios.";
+        errorEl.hidden = false;
+        return;
+      }
+
+      if (mode === "create") {
+        const nextId = alumnos.reduce((m, a) => Math.max(m, Number(a.id) || 0), 0) + 1;
+        alumnos = [...alumnos, { id: nextId, ...data, favorito: false }];
+      } else {
+        alumnos = alumnos.map((a) => (a.id === editingId ? { ...a, ...data } : a));
+      }
+
+      saveStorage(alumnos);
+      dialogEl.close();
+      renderCards();
+    });
+
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        const parsedSaved = JSON.parse(saved);
+        if (Array.isArray(parsedSaved) && parsedSaved.length > 0) {
+          alumnos = parsedSaved;
+          renderCards();
+        }
+      } catch {}
+    }
+
+    if (alumnos.length === 0) {
+      fetch("./alumnos.json")
+        .then((r) => r.text())
+        .then((txt) => {
+          alumnos = JSON.parse(txt.replace(/^\uFEFF/, ""));
+          saveStorage(alumnos);
+          renderCards();
+        })
+        .catch((err) => {
+          gridEl.innerHTML = `<p class="empty-state">Error cargando alumnos.json: ${err.message}</p>`;
+        });
+    }
   </script>
 </body>
 </html>

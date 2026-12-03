@@ -1,4 +1,4 @@
-import type { WorkStatus } from "../db/schema.js";
+import type { CondicionFinal, WorkStatus } from "../db/schema.js";
 
 export interface AlumnoParaMarkdown {
   legajo: string;
@@ -6,8 +6,10 @@ export interface AlumnoParaMarkdown {
   nombre: string;
   telefono: string | null;
   github: string | null;
-  asistencia: string;
-  parcial: number | null;
+  asistencias: number;
+  parcial1: number | null;
+  parcial2: number | null;
+  condicionFinal: CondicionFinal | null;
   assessmentStatuses: Record<string, WorkStatus>;
 }
 
@@ -24,9 +26,17 @@ export interface CursoParaMarkdown {
 
 export const TITULO_ALUMNOS_MD = "TUP 2026 - Programación IV";
 
-const BASE_HEADERS = ["Legajo", "Nombre y Apellido", "Teléfono", "GitHub"];
-const HEADERS = [...BASE_HEADERS, "Asistencia", "Parcial", "Practicos"];
-const MIN_WIDTHS = [6, 40, 14, 25, 10, 7, 10];
+const HEADERS = [
+  "Legajo", "Nombre y Apellido", "Teléfono", "GitHub", "Asistencia", "P1", "P2", "Practicos",
+  "Condición final",
+];
+const MIN_WIDTHS = [6, 40, 14, 25, 10, 7, 4, 10, 14];
+
+const CONDICIONES: Record<CondicionFinal, string> = {
+  libre: "Libre",
+  regular: "Regular",
+  promocionado: "Promocionado",
+};
 
 const STATUS_ICONS: Record<WorkStatus, string> = {
   pendiente: "⚫️",
@@ -39,6 +49,11 @@ function unaLinea(value: string): string {
   return value.replace(/\s+/g, " ").trim();
 }
 
+function anchoVisible(value: string): number {
+  // Cada icono de los prácticos ocupa dos columnas monoespaciadas.
+  return value.replace(/\uFE0F/g, "").replace(/[⚫🔴🟡🟢]/gu, "  ").length;
+}
+
 function nombreSeccion(courseName: string): string {
   const name = unaLinea(courseName);
   const parts = name.split(/\s+-\s+/);
@@ -47,35 +62,30 @@ function nombreSeccion(courseName: string): string {
 }
 
 function tablaAlumnos(course: CursoParaMarkdown): string {
-  const rows = course.students.map((student) => [
-    unaLinea(student.legajo),
-    unaLinea(`${student.apellido}, ${student.nombre}`),
-    student.telefono ? unaLinea(student.telefono) : "-",
-    student.github ? unaLinea(student.github) : "-",
-    student.asistencia,
-    student.parcial === null ? "-" : student.parcial.toFixed(1).padStart(4),
-    course.assessments.length === 0
-      ? "-"
-      : course.assessments
-          .map(
-            (assessment) => STATUS_ICONS[student.assessmentStatuses[assessment.id] ?? "pendiente"],
-          )
-          .join(""),
-  ]);
-
+  const rows = course.students.map((student) => {
+    const estadosPracticos = course.assessments.map(
+      ({ id }) => student.assessmentStatuses[id] ?? "pendiente",
+    );
+    return [
+      student.legajo,
+      `${student.apellido}, ${student.nombre}`,
+      student.telefono || "-",
+      student.github || "-",
+      String(Math.ceil(student.asistencias)),
+      student.parcial1?.toFixed(1) ?? "-",
+      student.parcial2?.toFixed(1) ?? "-",
+      estadosPracticos.map((estado) => STATUS_ICONS[estado]).join("") || "-",
+      student.condicionFinal === null ? "-" : CONDICIONES[student.condicionFinal],
+    ].map(unaLinea);
+  });
   const widths = HEADERS.map((header, index) =>
-    Math.max(MIN_WIDTHS[index], header.length, ...rows.map((row) => row[index].length)),
+    Math.max(MIN_WIDTHS[index], header.length, ...rows.map((row) => anchoVisible(row[index]))),
   );
-  const formatRow = (row: string[]) =>
-    row
-      .map((value, index) =>
-        index === 5
-          ? value.padStart(widths[index])
-          : index === row.length - 1
-            ? value
-            : value.padEnd(widths[index]),
-      )
-      .join("  ");
+  const formatRow = (row: string[]) => row.map((value, index) => {
+    if (index === row.length - 1) return value;
+    const padding = " ".repeat(widths[index] - anchoVisible(value));
+    return index === 5 || index === 6 ? padding + value : value + padding;
+  }).join("  ");
 
   return [
     formatRow(HEADERS),

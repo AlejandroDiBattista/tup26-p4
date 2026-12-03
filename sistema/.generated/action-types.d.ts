@@ -14,6 +14,7 @@ type ActionEntry<T> = T extends { default: { run: (...args: infer A) => infer R 
 declare global {
   interface AgentNativeActionRegistry {
     "bajar-tp": ActionEntry<typeof import("../actions/bajar-tp")>;
+    "calcular-resultado-final": ActionEntry<typeof import("../actions/calcular-resultado-final")>;
     "cargar-codigos-aprobacion": ActionEntry<typeof import("../actions/cargar-codigos-aprobacion")>;
     "comprobar-tp1": ActionEntry<typeof import("../actions/comprobar-tp1")>;
     "comprobar-tp2": ActionEntry<typeof import("../actions/comprobar-tp2")>;

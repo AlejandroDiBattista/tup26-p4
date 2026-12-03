@@ -31,7 +31,10 @@ import {
 } from "../db/schema.js";
 import { AuthError, NotFoundError, UserInputError } from "../errors.js";
 import { agregarConteoClasesPresentes } from "./conteo-clases-presentes.js";
+import { identificarEvaluaciones } from "./resultado-final.js";
 import { summarizeAttendance } from "../../shared/attendance.js";
+
+type AgendaDb = Pick<ReturnType<typeof getDb>, "select" | "insert">;
 
 export type {
   Assessment,
@@ -145,8 +148,7 @@ function weekdayOf(date: string) {
 
 // ── Materia y comisiones ───────────────────────────────────────────────────
 
-export async function listSubjects(ownerEmail: string) {
-  const db = getDb();
+export async function listSubjects(ownerEmail: string, db: AgendaDb = getDb()) {
   return db
     .select()
     .from(subjects)
@@ -154,8 +156,8 @@ export async function listSubjects(ownerEmail: string) {
     .orderBy(subjects.academicYear, subjects.name);
 }
 
-export async function getDefaultSubject(ownerEmail: string) {
-  const [existing] = await listSubjects(ownerEmail);
+export async function getDefaultSubject(ownerEmail: string, db: AgendaDb = getDb()) {
+  const [existing] = await listSubjects(ownerEmail, db);
   if (existing) return existing;
 
   const row = {
@@ -167,7 +169,7 @@ export async function getDefaultSubject(ownerEmail: string) {
     createdAt: stamp(),
     updatedAt: stamp(),
   };
-  await getDb().insert(subjects).values(row);
+  await db.insert(subjects).values(row);
   return row as Subject;
 }
 
@@ -210,8 +212,7 @@ export async function listCourses(ownerEmail: string) {
   }));
 }
 
-export async function getCourse(ownerEmail: string, courseId: string) {
-  const db = getDb();
+export async function getCourse(ownerEmail: string, courseId: string, db: AgendaDb = getDb()) {
   const [row] = await db
     .select()
     .from(courses)
@@ -412,8 +413,7 @@ export async function requireStudent(ownerEmail: string, legajo: string) {
  * Padrón principal. Cada alumno incluye su única comisión activa y sus
  * asistencias computadas: un presente vale 1 y una llegada tarde vale 0,5.
  */
-export async function listStudents(ownerEmail: string, courseId?: string) {
-  const db = getDb();
+export async function listStudents(ownerEmail: string, courseId?: string, db: AgendaDb = getDb()) {
   const where = courseId
     ? and(eq(students.ownerEmail, ownerEmail), eq(enrollments.courseId, courseId))
     : eq(students.ownerEmail, ownerEmail);
@@ -589,21 +589,22 @@ export async function deleteStudent(ownerEmail: string, legajo: string) {
 
 // ── Trabajos prácticos compartidos ──────────────────────────────────────────
 
-async function subjectIdForCourse(ownerEmail: string, courseId?: string) {
+async function subjectIdForCourse(ownerEmail: string, courseId: string | undefined, db: AgendaDb) {
   if (courseId) {
-    const course = await getCourse(ownerEmail, courseId);
+    const course = await getCourse(ownerEmail, courseId, db);
     if (course.subjectId) return course.subjectId;
   }
-  return (await getDefaultSubject(ownerEmail)).id;
+  return (await getDefaultSubject(ownerEmail, db)).id;
 }
 
 export async function listAssessments(
   ownerEmail: string,
   courseId?: string,
   _kind?: AssessmentKind,
+  db: AgendaDb = getDb(),
 ) {
-  const subjectId = await subjectIdForCourse(ownerEmail, courseId);
-  return getDb()
+  const subjectId = await subjectIdForCourse(ownerEmail, courseId, db);
+  return db
     .select()
     .from(assessments)
     .where(and(eq(assessments.ownerEmail, ownerEmail), eq(assessments.subjectId, subjectId)))
@@ -631,7 +632,7 @@ export async function createAssessment(
 ) {
   const title = clean(input.title);
   if (!title) throw new UserInputError("El trabajo necesita un título.");
-  const subjectId = await subjectIdForCourse(ownerEmail, input.courseId);
+  const subjectId = await subjectIdForCourse(ownerEmail, input.courseId, getDb());
   const allCourses = await listCourses(ownerEmail);
   const representative = input.courseId
     ? await getCourse(ownerEmail, input.courseId)
@@ -714,6 +715,7 @@ export async function setAssessmentResult(
     status?: string;
     score?: number | null;
     submitted?: boolean;
+    expectedStatus?: WorkStatus;
   },
 ) {
   const assessment = await getAssessment(ownerEmail, input.assessmentId);
@@ -750,7 +752,12 @@ export async function setAssessmentResult(
       ),
     );
 
-  const status = explicitStatus ?? (existing?.status as WorkStatus | undefined) ?? "pendiente";
+  const previousStatus = existing?.status ?? "pendiente";
+  const conflictMessage = "El estado cambió durante la comprobación. Volvé a comprobar la entrega.";
+  if (input.expectedStatus !== undefined && previousStatus !== input.expectedStatus) {
+    throw new UserInputError(conflictMessage);
+  }
+  const status = explicitStatus ?? previousStatus;
   const score =
     status === "pendiente"
       ? null
@@ -765,12 +772,16 @@ export async function setAssessmentResult(
   };
 
   if (existing) {
-    await db
+    const [saved] = await db
       .update(assessmentResults)
       .set(values)
-      .where(
-        and(eq(assessmentResults.ownerEmail, ownerEmail), eq(assessmentResults.id, existing.id)),
-      );
+      .where(and(
+        eq(assessmentResults.ownerEmail, ownerEmail),
+        eq(assessmentResults.id, existing.id),
+        input.expectedStatus === undefined ? undefined : eq(assessmentResults.status, input.expectedStatus),
+      ))
+      .returning({ id: assessmentResults.id });
+    if (!saved) throw new UserInputError(conflictMessage);
     return { ...existing, ...values };
   }
   const row = {
@@ -846,16 +857,17 @@ export async function assessmentGrid(
   ownerEmail: string,
   courseId?: string,
   _kind?: AssessmentKind,
+  db: AgendaDb = getDb(),
 ) {
   const [roster, columns] = await Promise.all([
-    listStudents(ownerEmail, courseId),
-    listAssessments(ownerEmail, courseId),
+    listStudents(ownerEmail, courseId, db),
+    listAssessments(ownerEmail, courseId, undefined, db),
   ]);
   const ids = columns.map((column) => column.id);
   const results =
     ids.length === 0
       ? []
-      : await getDb()
+      : await db
           .select()
           .from(assessmentResults)
           .where(
@@ -883,6 +895,7 @@ export async function assessmentGrid(
           status: (result?.status ?? "pendiente") as WorkStatus,
           submitted: result?.submitted ?? false,
           score: result?.score ?? null,
+          condicionFinal: result?.condicionFinal ?? null,
         };
       }),
     })),
@@ -891,12 +904,12 @@ export async function assessmentGrid(
 
 // ── Calendario y asistencia ─────────────────────────────────────────────────
 
-export async function listClassSessions(ownerEmail: string, courseId?: string) {
-  if (courseId) await getCourse(ownerEmail, courseId);
+export async function listClassSessions(ownerEmail: string, courseId?: string, db: AgendaDb = getDb()) {
+  if (courseId) await getCourse(ownerEmail, courseId, db);
   const where = courseId
     ? and(eq(classSessions.ownerEmail, ownerEmail), eq(classSessions.courseId, courseId))
     : eq(classSessions.ownerEmail, ownerEmail);
-  return getDb().select().from(classSessions).where(where).orderBy(classSessions.date);
+  return db.select().from(classSessions).where(where).orderBy(classSessions.date);
 }
 
 export async function getClassSession(ownerEmail: string, sessionId: string) {
@@ -1152,16 +1165,16 @@ export async function setAttendance(
   return { sessionId: input.sessionId, updated, skipped };
 }
 
-export async function attendanceGrid(ownerEmail: string, courseId?: string) {
+export async function attendanceGrid(ownerEmail: string, courseId?: string, db: AgendaDb = getDb()) {
   const [roster, sessions] = await Promise.all([
-    listStudents(ownerEmail, courseId),
-    listClassSessions(ownerEmail, courseId),
+    listStudents(ownerEmail, courseId, db),
+    listClassSessions(ownerEmail, courseId, db),
   ]);
   const sessionIds = sessions.map((session) => session.id);
   const marks =
     sessionIds.length === 0
       ? []
-      : await getDb()
+      : await db
           .select()
           .from(attendance)
           .where(
@@ -1243,6 +1256,7 @@ export async function studentSummary(ownerEmail: string, legajo: string) {
           ),
   ]);
   const resultByWork = new Map(results.map((result) => [result.assessmentId, result]));
+  const { segundoParcial } = identificarEvaluaciones(works);
   const markBySession = new Map(marks.map((mark) => [mark.sessionId, mark]));
   const today = todayInArgentina();
   const practicos = works.map((work) => ({
@@ -1286,6 +1300,7 @@ export async function studentSummary(ownerEmail: string, legajo: string) {
       clasesMarcadas: summary.marcadas,
       asistencias: summary.asistencias,
       asistenciaPorcentaje: summary.porcentaje,
+      condicionFinal: segundoParcial ? resultByWork.get(segundoParcial.id)?.condicionFinal ?? null : null,
     },
   };
 }
