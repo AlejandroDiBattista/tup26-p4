@@ -112,8 +112,10 @@ it.each([
   },
 );
 
-it("la sesión automática local puede usar gh sin devolver el token", async () => {
+it("la sesión automática local usa la cuenta de gh aunque el entorno tenga otros tokens", async () => {
   vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("GITHUB_TOKEN", "token-de-prueba-rechazado");
+  vi.stubEnv("GH_TOKEN", "otro-token-de-prueba");
   mocks.loopback.mockReturnValue(true);
   mocks.credential.mockResolvedValue(undefined);
   mocks.exec
@@ -124,7 +126,10 @@ it("la sesión automática local puede usar gh sin devolver el token", async () 
     2,
     "gh",
     ["auth", "token", "--hostname", "github.com"],
-    expect.objectContaining({ timeout: 10_000 }),
+    expect.objectContaining({
+      timeout: 10_000,
+      env: expect.objectContaining({ GH_TOKEN: undefined, GITHUB_TOKEN: undefined }),
+    }),
   );
   expect(result).not.toHaveProperty("token");
 });

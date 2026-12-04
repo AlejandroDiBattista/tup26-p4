@@ -67,6 +67,7 @@ commission. All rows are owner-scoped — a teacher only sees their own data.
 | `delete-course`              | `course`                                                 | Only an empty commission; confirm first.                                                                        |
 | `list-students`              | `course?`                                                | GET. Without course, the complete roster. Includes weighted attendance: present=1, late=0.5. |
 | `exportar-alumnos-md`        | —                                                        | GET. Exports the stored grades and final standing. Missing values appear as dashes.                              |
+| `exportar-resultado`         | —                                                        | GET. Downloads resultado.md with the same academic columns and commission sections as alumnos.md, omitting phone and GitHub. |
 | `calcular-resultado-final`  | —                                                        | Checks TP1–TP4 for both commissions and returns four differential reports. Saves P2 grades and final standing only when all four checks pass without technical errors. |
 | `exportar-alumnos-vcard`     | —                                                        | GET. Builds one vCard per student.                                                                              |
 | `genera-carpetas-alumnos`    | —                                                        | Creates one folder per student under `practicos`; a matching legajo is renamed when the student's name changes. |

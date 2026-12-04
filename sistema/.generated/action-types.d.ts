@@ -31,6 +31,7 @@ declare global {
     "delete-student": ActionEntry<typeof import("../actions/delete-student")>;
     "exportar-alumnos-md": ActionEntry<typeof import("../actions/exportar-alumnos-md")>;
     "exportar-alumnos-vcard": ActionEntry<typeof import("../actions/exportar-alumnos-vcard")>;
+    "exportar-resultado": ActionEntry<typeof import("../actions/exportar-resultado")>;
     "genera-carpetas-alumnos": ActionEntry<typeof import("../actions/genera-carpetas-alumnos")>;
     "generate-classes": ActionEntry<typeof import("../actions/generate-classes")>;
     "hello": ActionEntry<typeof import("../actions/hello")>;

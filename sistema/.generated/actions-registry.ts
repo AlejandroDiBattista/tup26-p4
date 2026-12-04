@@ -20,6 +20,7 @@ import * as a_delete_course from "../actions/delete-course";
 import * as a_delete_student from "../actions/delete-student";
 import * as a_exportar_alumnos_md from "../actions/exportar-alumnos-md";
 import * as a_exportar_alumnos_vcard from "../actions/exportar-alumnos-vcard";
+import * as a_exportar_resultado from "../actions/exportar-resultado";
 import * as a_genera_carpetas_alumnos from "../actions/genera-carpetas-alumnos";
 import * as a_generate_classes from "../actions/generate-classes";
 import * as a_hello from "../actions/hello";
@@ -88,6 +89,7 @@ const modules: Record<string, unknown> = {
   "delete-student": a_delete_student,
   "exportar-alumnos-md": a_exportar_alumnos_md,
   "exportar-alumnos-vcard": a_exportar_alumnos_vcard,
+  "exportar-resultado": a_exportar_resultado,
   "genera-carpetas-alumnos": a_genera_carpetas_alumnos,
   "generate-classes": a_generate_classes,
   "hello": a_hello,

@@ -86,10 +86,11 @@ function downloadFile(filename: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-async function exportStudents(action: "exportar-alumnos-md" | "exportar-alumnos-vcard") {
-  const result = await callAction<ExportResult>(action, {}, { method: "GET" });
-  downloadFile(result.filename, result.content);
-}
+const exportMessages = {
+  "exportar-alumnos-md": ["agenda.studentsExported", "agenda.studentsExportFailed"],
+  "exportar-resultado": ["agenda.resultExported", "agenda.resultExportFailed"],
+  "exportar-alumnos-vcard": ["agenda.studentsVcardExported", "agenda.studentsVcardExportFailed"],
+} as const;
 
 const EMPTY = {
   legajo: "",
@@ -208,23 +209,15 @@ export function StudentsTab({
   }, [visibleStudents, finalConditionByLegajo]);
   const filteredStudents = studentsByFilter[studentFilter];
 
-  async function handleExport(action: "exportar-alumnos-md" | "exportar-alumnos-vcard") {
+  async function handleExport(action: keyof typeof exportMessages) {
     setIsExporting(true);
+    const [successMessage, errorMessage] = exportMessages[action];
     try {
-      await exportStudents(action);
-      toast.success(
-        action === "exportar-alumnos-vcard"
-          ? t("agenda.studentsVcardExported")
-          : t("agenda.studentsExported"),
-      );
+      const result = await callAction<ExportResult>(action, {}, { method: "GET" });
+      downloadFile(result.filename, result.content);
+      toast.success(t(successMessage));
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : action === "exportar-alumnos-vcard"
-            ? t("agenda.studentsVcardExportFailed")
-            : t("agenda.studentsExportFailed"),
-      );
+      toast.error(error instanceof Error ? error.message : t(errorMessage));
     } finally {
       setIsExporting(false);
     }
@@ -340,6 +333,10 @@ export function StudentsTab({
                 <DropdownMenuItem onSelect={() => void handleExport("exportar-alumnos-md")}>
                   <IconDownload aria-hidden="true" />
                   {t("agenda.exportStudentsMd")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void handleExport("exportar-resultado")}>
+                  <IconDownload aria-hidden="true" />
+                  {t("agenda.exportResult")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void handleExport("exportar-alumnos-vcard")}>
                   <IconAddressBook aria-hidden="true" />

@@ -1,33 +1,491 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Agenda</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6fa">
+  <title>Agenda reactiva de alumnos</title>
   <style>
-    body { margin: 0; padding: 32px 20px; font: 16px sans-serif; background: #f5f6f4; }
-    main { width: 1104px; max-width: 100%; margin: auto; }
-    h1 { margin: 0 0 24px; }
-    ul { display: grid; grid-template-columns: repeat(3, 360px); justify-content: center; gap: 12px; padding: 0; list-style: none; }
-    li { min-width: 0; padding: 20px; border: 1px solid #d9ded9; border-radius: 16px; background: white; text-align: center; }
-    @media (max-width: 1120px) { ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @media (max-width: 700px) { ul { grid-template-columns: 1fr; } }
+    :root {
+      color-scheme: light;
+      --ink: #20263a;
+      --muted: #778097;
+      --line: #e7e9f0;
+      --surface: #ffffff;
+      --canvas: #f5f6fa;
+      --purple: #6957d9;
+      --purple-dark: #5140bd;
+      --gold: #f2b84b;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--canvas); color: var(--ink); }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    .app-shell { min-height: 100vh; }
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+      .topbar-inner {
+        width: min(1120px, calc(100% - 40px));
+        min-height: 76px;
+        margin: auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+      }
+      .brand { display: flex; align-items: center; gap: 12px; }
+      .brand-mark {
+        width: 42px; height: 42px; border-radius: 13px;
+        display: grid; place-items: center; color: white;
+        background: linear-gradient(135deg, #806ff0, #5948c8);
+        font-size: 21px; font-weight: 800;
+      }
+      h1 { margin: 0; font-size: 19px; letter-spacing: -.4px; }
+      .subtitle { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    }
+    main { width: min(1120px, calc(100% - 40px)); margin: 34px auto 60px; }
+    .page-heading {
+      display: flex; align-items: end; justify-content: space-between; gap: 18px;
+      margin-bottom: 25px;
+      h2 { margin: 0 0 6px; font-size: clamp(25px, 4vw, 32px); letter-spacing: -1px; }
+      p { margin: 0; color: var(--muted); font-size: 14px; }
+    }
+    .primary-button, .secondary-button, .danger-button {
+      border: 0; border-radius: 10px; padding: 11px 16px; font-weight: 700;
+      transition: transform .15s, background .15s;
+    }
+    .primary-button { color: white; background: var(--purple); }
+    .primary-button:hover { background: var(--purple-dark); transform: translateY(-1px); }
+    .secondary-button { color: #5144b7; background: #efedff; }
+    .danger-button { color: #b52d43; background: #fff0f1; }
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      margin-bottom: 22px;
+      .search-wrap { flex: 1; max-width: 520px; position: relative; }
+      .search-icon { position: absolute; left: 14px; top: 11px; color: #9299aa; }
+      input {
+        width: 100%; border: 1px solid var(--line); border-radius: 11px;
+        padding: 12px 14px 12px 42px; background: white; outline: none;
+      }
+      input:focus { border-color: #9b90ee; box-shadow: 0 0 0 3px #6957d91c; }
+      .count { color: var(--muted); font-size: 13px; white-space: nowrap; }
+    }
+    .section-label {
+      display: flex; align-items: center; gap: 8px;
+      margin: 25px 0 13px; font-size: 13px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: .7px; color: #626b82;
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+    }
+    .student-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px;
+    }
+    .student-card {
+      min-width: 0; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 15px; padding: 17px; text-align: left; position: relative;
+      box-shadow: 0 3px 12px #252d4210; transition: border .15s, transform .15s, box-shadow .15s;
+      &:hover, &:focus-visible { border-color: #a69df0; transform: translateY(-2px); box-shadow: 0 8px 22px #252d4217; outline: none; }
+      .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+      .avatar {
+        width: 43px; height: 43px; border-radius: 13px; display: grid; place-items: center;
+        background: #efedff; color: #5948c8; font-weight: 800; font-size: 15px;
+      }
+      .favorite {
+        border: 0; background: transparent; color: #b8bdc9; font-size: 23px;
+        line-height: 1; padding: 0 2px;
+      }
+      .favorite.active { color: #efb33f; }
+      h3 { margin: 13px 0 3px; font-size: 16px; letter-spacing: -.2px; }
+      .commission { color: var(--purple); font-size: 12px; font-weight: 700; }
+      .details { display: grid; gap: 8px; margin-top: 15px; }
+      .detail { display: flex; align-items: center; gap: 8px; color: #657087; font-size: 12px; overflow-wrap: anywhere; }
+      .detail strong { color: #30384c; font-weight: 600; }
+      .card-footer { margin-top: 15px; padding-top: 12px; border-top: 1px solid #f0f1f5; color: #9097a8; font-size: 11px; }
+    }
+    .empty-state {
+      padding: 48px 20px; border: 1px dashed #d7d9e4; border-radius: 15px;
+      text-align: center; color: var(--muted); background: #ffffff80;
+      h3 { color: var(--ink); margin: 0 0 7px; }
+      p { margin: 0; font-size: 13px; }
+    }
+    .status { min-height: 22px; margin: 14px 0 0; color: #69738a; font-size: 12px; }
+    dialog {
+      width: min(520px, calc(100% - 28px)); border: 0; border-radius: 18px;
+      padding: 0; box-shadow: 0 24px 80px #14182b45; color: var(--ink);
+      &::backdrop { background: #171b2d80; backdrop-filter: blur(3px); }
+      .dialog-head { padding: 22px 24px 15px; border-bottom: 1px solid var(--line); }
+      h2 { margin: 0; font-size: 20px; }
+      .dialog-subtitle { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+      form { padding: 20px 24px 22px; }
+      .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+      label { display: grid; gap: 6px; font-size: 12px; color: #606a80; font-weight: 700; }
+      input {
+        min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: 9px;
+        padding: 10px 11px; color: var(--ink); outline: none; background: white;
+      }
+      input:focus { border-color: #9b90ee; box-shadow: 0 0 0 3px #6957d91c; }
+      .full { grid-column: 1 / -1; }
+      .form-error { min-height: 18px; margin: 11px 0 0; color: #bd3449; font-size: 12px; }
+      .dialog-actions {
+        display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        margin-top: 16px;
+      }
+      .right-actions { display: flex; gap: 8px; }
+    }
+    footer {
+      width: min(1120px, calc(100% - 40px)); margin: 0 auto 24px;
+      color: #9aa0ae; font-size: 11px; text-align: center;
+    }
+    @media (max-width: 850px) { .student-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) {
+      .topbar .topbar-inner, main, footer { width: calc(100% - 28px); }
+      .topbar .topbar-inner { min-height: 66px; }
+      .page-heading { align-items: flex-start; flex-direction: column; }
+      .toolbar { align-items: stretch; flex-direction: column; }
+      .student-grid { grid-template-columns: 1fr; }
+      dialog .form-grid { grid-template-columns: 1fr; }
+      dialog .full { grid-column: auto; }
+      dialog .dialog-actions { align-items: stretch; flex-direction: column-reverse; }
+      dialog .right-actions { justify-content: flex-end; }
+    }
   </style>
 </head>
 <body>
-  <main id="app"></main>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">A</div>
+          <div>
+            <h1>Agenda de alumnos</h1>
+            <p class="subtitle">Administración de contactos · TP3</p>
+          </div>
+        </div>
+        <button class="primary-button" id="add-button" type="button">＋ Agregar alumno</button>
+      </div>
+    </header>
+
+    <main id="app">
+      <section aria-labelledby="page-title">
+        <div class="page-heading">
+          <div>
+            <h2 id="page-title">Directorio de alumnos</h2>
+            <p>Consultá, organizá y administrá los datos de tus compañeros.</p>
+          </div>
+        </div>
+        <div class="toolbar">
+          <label class="search-wrap">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input id="search" type="search" placeholder="Buscar por nombre, apellido, legajo o comisión…" autocomplete="off" aria-label="Buscar alumnos">
+          </label>
+          <span class="count" id="count" aria-live="polite">Cargando agenda…</span>
+        </div>
+        <div id="agenda-content" aria-live="polite">
+          <div class="empty-state"><h3>Cargando alumnos…</h3><p>Un momento, por favor.</p></div>
+        </div>
+        <p class="status" id="status" role="status"></p>
+      </section>
+    </main>
+
+    <footer>Agenda reactiva · Los cambios se guardan automáticamente en este navegador.</footer>
+  </div>
+
+  <dialog id="student-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-head">
+      <h2 id="dialog-title">Agregar alumno</h2>
+      <p class="dialog-subtitle">Completá los datos para guardar el contacto en la agenda.</p>
+    </div>
+    <form id="student-form">
+      <div class="form-grid">
+        <label>Apellido
+          <input name="apellido" required maxlength="70" autocomplete="family-name">
+        </label>
+        <label>Nombre
+          <input name="nombre" required maxlength="70" autocomplete="given-name">
+        </label>
+        <label>Legajo
+          <input name="legajo" required maxlength="30">
+        </label>
+        <label>Comisión
+          <input name="comision" required maxlength="30">
+        </label>
+        <label>Teléfono
+          <input name="telefono" required maxlength="35" autocomplete="tel">
+        </label>
+        <label>Usuario de GitHub
+          <input name="github" required maxlength="39" placeholder="usuario">
+        </label>
+      </div>
+      <p class="form-error" id="form-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="danger-button" id="delete-button" type="button" hidden>Eliminar</button>
+        <div class="right-actions">
+          <button class="secondary-button" id="cancel-button" type="button">Cancelar</button>
+          <button class="primary-button" type="submit">Guardar</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
 
   <script type="module">
-    import { html, reactive, watch } from 'https://esm.sh/@arrow-js/core'
-    import alumnos from './alumnos.json' with { type: 'json' }
+    import { html, reactive } from 'https://esm.sh/@arrow-js/core';
 
-    const app = document.getElementById('app')
+    const STORAGE_KEY = 'agenda-reactiva-alumnos-v1';
+    const state = reactive({
+      alumnos: [],
+      busqueda: '',
+      cargando: true,
+      errorCarga: '',
+      estado: '',
+      editandoId: null
+    });
+
+    const $ = (selector) => document.querySelector(selector);
+    const dialog = $('#student-dialog');
+    const form = $('#student-form');
+
+    // Normaliza texto para buscar y ordenar sin distinguir acentos ni mayúsculas.
+    const normalizar = (value) => String(value ?? '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
+
+    function persistir() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.alumnos));
+        state.estado = 'Cambios guardados automáticamente.';
+      } catch (error) {
+        state.estado = 'No se pudo guardar en localStorage: ' + error.message;
+      }
+    }
+
+    async function cargarAlumnos() {
+      state.cargando = true;
+      try {
+        const guardados = localStorage.getItem(STORAGE_KEY);
+        if (guardados !== null) {
+          const parsed = JSON.parse(guardados);
+          if (!Array.isArray(parsed)) throw new Error('El almacenamiento local no tiene un formato válido.');
+          state.alumnos = parsed;
+        } else {
+          const response = await fetch('./alumnos.json', { cache: 'no-store' });
+          if (!response.ok) throw new Error('No se pudo cargar alumnos.json (HTTP ' + response.status + ').');
+          const initial = await response.json();
+          if (!Array.isArray(initial)) throw new Error('alumnos.json debe contener un arreglo de alumnos.');
+          state.alumnos = initial.map((alumno, index) => ({
+            id: alumno.id ?? crearId(),
+            apellido: String(alumno.apellido ?? ''),
+            nombre: String(alumno.nombre ?? ''),
+            legajo: String(alumno.legajo ?? ''),
+            comision: String(alumno.comision ?? ''),
+            telefono: String(alumno.telefono ?? ''),
+            github: String(alumno.github ?? ''),
+            favorito: Boolean(alumno.favorito)
+          }));
+          persistir();
+        }
+      } catch (error) {
+        state.errorCarga = error.message;
+        state.estado = error.message;
+        state.alumnos = [];
+      } finally {
+        state.cargando = false;
+      }
+    }
+
+    function crearId() {
+      return globalThis.crypto?.randomUUID?.() ?? ('alumno-' + Date.now() + '-' + Math.random().toString(16).slice(2));
+    }
+
+    function alumnosVisibles() {
+      const query = normalizar(state.busqueda.trim());
+      return [...state.alumnos]
+        .filter(alumno => !query || [
+          alumno.apellido, alumno.nombre, alumno.legajo, alumno.comision,
+          alumno.telefono, alumno.github
+        ].some(value => normalizar(value).includes(query)))
+        .sort((a, b) => {
+          if (a.favorito !== b.favorito) return a.favorito ? -1 : 1;
+          return normalizar(a.apellido).localeCompare(normalizar(b.apellido), 'es')
+            || normalizar(a.nombre).localeCompare(normalizar(b.nombre), 'es');
+        });
+    }
+
+    function initials(alumno) {
+      return ((alumno.nombre[0] || '') + (alumno.apellido[0] || '')).toLocaleUpperCase('es');
+    }
+
+    function cardTemplate(alumno) {
+      return html`
+        <article class="student-card" tabindex="0" role="group"
+          aria-label="${() => alumno.apellido + ', ' + alumno.nombre + '. Presioná Enter para editar.'}"
+          @keydown="${(event) => onCardKeydown(event, alumno.id)}">
+          <div class="card-top">
+            <div class="avatar" aria-hidden="true">${initials(alumno)}</div>
+            <button class="${() => 'favorite' + (alumno.favorito ? ' active' : '')}"
+              type="button" aria-label="${alumno.favorito ? 'Quitar de favoritos' : 'Marcar como favorito'}"
+              aria-pressed="${alumno.favorito}"
+              @click="${(event) => { event.stopPropagation(); alternarFavorito(alumno.id); }}">
+              ${alumno.favorito ? '★' : '☆'}
+            </button>
+          </div>
+          <h3>${alumno.apellido}, ${alumno.nombre}</h3>
+          <div class="commission">Comisión ${alumno.comision}</div>
+          <div class="details">
+            <div class="detail"><span aria-hidden="true">☎</span><strong>${alumno.telefono}</strong></div>
+            <div class="detail"><span aria-hidden="true">⌘</span><strong>@${alumno.github}</strong></div>
+            <div class="detail"><span aria-hidden="true">▤</span><span>Legajo <strong>${alumno.legajo}</strong></span></div>
+          </div>
+          <div class="card-footer">Seleccionar tarjeta para editar</div>
+        </article>
+      `.key(alumno.id);
+    }
+
+    const agendaTemplate = html`
+      <div>
+        ${() => {
+          if (state.cargando) {
+            return html`<div class="empty-state"><h3>Cargando alumnos…</h3><p>Un momento, por favor.</p></div>`;
+          }
+          const visibles = alumnosVisibles();
+          if (visibles.length === 0) {
+            const title = state.alumnos.length ? 'No hay alumnos para mostrar' : 'La agenda está vacía';
+            const detail = state.alumnos.length ? 'Probá con otro término de búsqueda.' : 'Agregá un alumno o revisá el archivo alumnos.json.';
+            return html`<div class="empty-state"><h3>${title}</h3><p>${detail}</p></div>`;
+          }
+          const favoritos = visibles.filter(alumno => alumno.favorito);
+          const otros = visibles.filter(alumno => !alumno.favorito);
+          return html`
+            <div>
+              ${favoritos.length ? html`
+                <h3 class="section-label"><span class="dot"></span> Favoritos (${favoritos.length})</h3>
+                <div class="student-grid">${favoritos.map(cardTemplate)}</div>
+              ` : ''}
+              ${otros.length ? html`
+                <h3 class="section-label">Todos los alumnos (${otros.length})</h3>
+                <div class="student-grid">${otros.map(cardTemplate)}</div>
+              ` : ''}
+            </div>
+          `;
+        }}
+      </div>
+    `;
+
+    agendaTemplate($('#agenda-content'));
+
     html`
-      <h1>Alumnos</h1>
-      <ul>
-        ${alumnos.map(a => html`<li>${a.nombre} <b>${a.apellido}</b></li>`)}
-      </ul>
-    `(app)
+      ${() => {
+        const total = state.alumnos.length;
+        const filtered = alumnosVisibles().length;
+        return state.busqueda
+          ? `${filtered} de ${total} alumnos`
+          : `${total} ${total === 1 ? 'alumno' : 'alumnos'}`;
+      }}
+    `($('#count'));
+
+    html`${() => state.estado}`($('#status'));
+
+    $('#search').addEventListener('input', event => {
+      state.busqueda = event.target.value;
+    });
+
+    function alternarFavorito(id) {
+      state.alumnos = state.alumnos.map(alumno =>
+        alumno.id === id ? { ...alumno, favorito: !alumno.favorito } : alumno
+      );
+      persistir();
+    }
+
+    function onCardKeydown(event, id) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        abrirEdicion(id);
+      } else if (event.key === ' ') {
+        event.preventDefault();
+        alternarFavorito(id);
+      }
+    }
+
+    function abrirDialogo(alumno = null) {
+      state.editandoId = alumno?.id ?? null;
+      form.reset();
+      $('#dialog-title').textContent = alumno ? 'Editar alumno' : 'Agregar alumno';
+      $('.dialog-subtitle').textContent = alumno
+        ? 'Modificá los datos del alumno seleccionado.'
+        : 'Completá los datos para guardar el contacto en la agenda.';
+      $('#delete-button').hidden = !alumno;
+      $('#form-error').textContent = '';
+      if (alumno) {
+        for (const field of ['apellido', 'nombre', 'legajo', 'comision', 'telefono', 'github']) {
+          form.elements[field].value = alumno[field] ?? '';
+        }
+      }
+      dialog.showModal();
+      form.elements.apellido.focus();
+    }
+
+    function abrirEdicion(id) {
+      const alumno = state.alumnos.find(item => item.id === id);
+      if (alumno) abrirDialogo(alumno);
+    }
+
+    function cerrarDialogo() {
+      dialog.close();
+      state.editandoId = null;
+    }
+
+    function validar(datos) {
+      for (const [key, value] of Object.entries(datos)) {
+        if (!value.trim()) return 'El campo "' + key + '" es obligatorio.';
+      }
+      if (!/^[a-zA-Z0-9-]{1,39}$/.test(datos.github)) {
+        return 'El usuario de GitHub debe tener hasta 39 caracteres: letras, números o guiones.';
+      }
+      return '';
+    }
+
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const datos = Object.fromEntries(
+        ['apellido', 'nombre', 'legajo', 'comision', 'telefono', 'github']
+          .map(key => [key, String(form.elements[key].value).trim()])
+      );
+      const error = validar(datos);
+      if (error) {
+        $('#form-error').textContent = error;
+        return;
+      }
+
+      if (state.editandoId) {
+        state.alumnos = state.alumnos.map(alumno =>
+          alumno.id === state.editandoId ? { ...alumno, ...datos } : alumno
+        );
+        state.estado = 'Alumno actualizado.';
+      } else {
+        state.alumnos = [...state.alumnos, { id: crearId(), ...datos, favorito: false }];
+        state.estado = 'Alumno agregado.';
+      }
+      persistir();
+      cerrarDialogo();
+    });
+
+    $('#add-button').addEventListener('click', () => abrirDialogo());
+    $('#cancel-button').addEventListener('click', cerrarDialogo);
+    $('#delete-button').addEventListener('click', () => {
+      if (!state.editandoId) return;
+      const alumno = state.alumnos.find(item => item.id === state.editandoId);
+      if (!alumno) return;
+      if (!confirm(`¿Eliminar a ${alumno.apellido}, ${alumno.nombre} de la agenda?`)) return;
+      state.alumnos = state.alumnos.filter(item => item.id !== state.editandoId);
+      persistir();
+      state.estado = 'Alumno eliminado.';
+      cerrarDialogo();
+    });
+
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog) cerrarDialogo();
+    });
+
+    await cargarAlumnos();
   </script>
 </body>
 </html>

@@ -34,6 +34,8 @@ async function tokenGitHub(ctx: CredentialContext): Promise<string> {
   ) {
     try {
       const { stdout } = await exec("gh", ["auth", "token", "--hostname", "github.com"], {
+        // gh prioriza los tokens del entorno sobre la sesión iniciada en esta máquina.
+        env: { ...process.env, GH_TOKEN: undefined, GITHUB_TOKEN: undefined },
         timeout: 10_000,
         maxBuffer: 16_384,
       });

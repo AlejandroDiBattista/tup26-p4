@@ -4,7 +4,7 @@
 ```text
 Legajo  Nombre y Apellido                         Teléfono        GitHub                     Asistencia       P1    P2  Practicos   Condición final
 ------  ----------------------------------------  --------------  -------------------------  ----------  -------  ----  ----------  ---------------
-63409   Acosta, Ulices Mateo                      (381)236-4228   AcostaUlices               37              8.0  10.0  🟢🟢🟢⚫️    Regular
+63409   Acosta, Ulices Mateo                      (381)236-4228   AcostaUlices               37              8.0  10.0  🟢🟢🟢🟢    Promocinado
 63428   Albornoz, Tomás Emilio                    (381)548-4231   Tithomas-win7              26              7.5     -  🟡🟢🟢🟢    Regular
 63392   Andina, Juan Ignacio                      (381)688-1813   juanandina-san             35              8.0  10.0  🟡🟢🟢🟢    Promocionado
 61543   Andrada, María José                       (381)597-3350   MajoAndrada18              37             10.0   6.0  🟢🟢🟢🟢    Regular
