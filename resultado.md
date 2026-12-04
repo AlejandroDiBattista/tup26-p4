@@ -4,7 +4,7 @@
 ```text
 Legajo  Nombre y Apellido                         Asistencia       P1    P2  Practicos   Condición final
 ------  ----------------------------------------  ----------  -------  ----  ----------  ---------------
-63409   Acosta, Ulices Mateo                      37              8.0  10.0  🟢🟢🟢⚫️    Regular
+63409   Acosta, Ulices Mateo                      37              8.0  10.0  🟢🟢🟢🟢    Promocionado
 63428   Albornoz, Tomás Emilio                    26              7.5     -  🟡🟢🟢🟢    Regular
 63392   Andina, Juan Ignacio                      35              8.0  10.0  🟡🟢🟢🟢    Promocionado
 61543   Andrada, María José                       37             10.0   6.0  🟢🟢🟢🟢    Regular
@@ -52,7 +52,7 @@ Legajo  Nombre y Apellido                         Asistencia       P1    P2  Pra
 63581   Ríos, Tomás Enrique                       17                -     -  ⚫️⚫️⚫️⚫️    Libre
 52133   Sosa Villagra, José Lautaro               29              6.0  10.0  🟢🟢🟢🟢    Regular
 55546   Thomás, Santiago                          27              8.0  10.0  ⚫️🟢🟢⚫️    Regular
-63209   Valdez del Pino, Valentín 👀              35              3.0  10.0  ⚫️⚫️⚫️⚫️    Libre
+63209   Valdez del Pino, Valentín 👀              35              3.0  10.0  🔴🟢🟢⚫️    Regular
 63355   Vargas Mopty, Jazmín                      26              9.5  10.0  🟡🟢⚫️🟢    Regular
 61077   Vittar, Jazmín                            37             10.0  10.0  🟢🟢🟢🟢    Promocionado
 ```
@@ -66,7 +66,7 @@ Legajo  Nombre y Apellido                         Asistencia       P1    P2  Pra
 63455   Aráoz, Marianela                          30              9.0  10.0  🟡⚫️🟢⚫️    Regular
 55956   Blanca, Leandro Ezequiel                  29              8.5  10.0  ⚫️⚫️⚫️🟢    Regular
 63627   Caro, Marcos Daniel                       34              9.5  10.0  🟡🟢🟢⚫️    Regular
-61441   Carrizo, Gonzalo 👀                       19              9.0  10.0  ⚫️⚫️⚫️⚫️    Libre
+61441   Carrizo, Gonzalo 👀                       19              9.0  10.0  🟢⚫️⚫️⚫️    Regular
 63326   Carrizo Silva, Yaqueline Ailen            37             10.0  10.0  🟢🟢🟢🟢    Promocionado
 63324   Cedrón, Agustina Julieta                  40             10.0  10.0  🟢🟢🟢🟢    Promocionado
 63171   Chocobar, Morena Agustina                 31              9.5  10.0  ⚫️🟢⚫️⚫️    Regular
@@ -89,5 +89,5 @@ Legajo  Nombre y Apellido                         Asistencia       P1    P2  Pra
 63197   Uehara Martorell, Ramiro                  35              9.0  10.0  🟢🟢🟢🟢    Promocionado
 63322   Veliz Herrera, Mayra Candela              19                -     -  🟡🟢⚫️⚫️    Libre
 63321   Zottola Caram, Ignacio                    30              8.5  10.0  🟢🟢🟢🟢    Promocionado
-61984   Álvarez, Martín                           34              8.5     -  ⚫️⚫️⚫️⚫️    Libre
+61984   Álvarez, Martín                           34              8.5     -  🟢🟢🟢️⚫️    Regular
 ```
