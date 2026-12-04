@@ -42,7 +42,7 @@ En desarrollo usa una base de datos **SQLite local** (un archivo en tu PC) y en 
 │   ├── clientes.test.ts  # Pruebas del servicio Clientes
 │   └── db.test.ts        # Prueba que la conexión funciona
 ├── public/
-│   └── microcrm.html     # Interfaz web: React + JSX + CSS en un solo archivo
+│   └── MiniCRM.html     # Interfaz web: React + JSX + CSS en un solo archivo
 ├── drizzle/              # Migraciones SQL generadas por drizzle-kit
 ├── drizzle.config.ts     # Configuración de drizzle-kit (migraciones)
 ├── .env.example          # Ejemplo de variables de entorno
@@ -98,7 +98,7 @@ Si todo está bien, verás:
 
 ```
 API escuchando en http://localhost:3000/api/clientes
-MicroCRM en http://localhost:3000/microcrm.html
+MicroCRM en http://localhost:3000/MiniCRM.html
 ```
 
 El puerto por defecto es 3000; para cambiarlo, define `PORT` en `.env`.
@@ -130,7 +130,7 @@ npm test
 Usa el test runner que trae Node (`node:test`) a través de `tsx` para poder ejecutar TypeScript.
 - [test/db.test.ts](test/db.test.ts) ejecuta `select 1` y comprueba que la base responde.
 - [test/clientes.test.ts](test/clientes.test.ts) prueba el servicio `Clientes`: normalización, búsqueda, CRUD, estados de las actividades y que las completadas no se puedan modificar.
-- [test/api.test.ts](test/api.test.ts) levanta la API en un puerto libre y la prueba con `fetch`: rutas, códigos de respuesta, la operación de completar y que se sirva `microcrm.html`.
+- [test/api.test.ts](test/api.test.ts) levanta la API en un puerto libre y la prueba con `fetch`: rutas, códigos de respuesta, la operación de completar y que se sirva `MiniCRM.html`.
 
 Las pruebas del servicio y de la API no tocan tu `local.db`. [test/setup.ts](test/setup.ts) les da a cada una una base nueva **en memoria** (`:memory:`) con las migraciones aplicadas. Así cada archivo empieza vacío y pueden correr en paralelo sin pisarse.
 
@@ -350,7 +350,7 @@ En Windows usa `curl.exe` en lugar de `curl` en PowerShell, o prueba las rutas c
 
 ## Interfaz web: MicroCRM
 
-Con el servidor en marcha, abre **http://localhost:3000/microcrm.html**.
+Con el servidor en marcha, abre **http://localhost:3000/MiniCRM.html**.
 
 La página está organizada como **maestro / detalle**, igual que muchas aplicaciones de escritorio:
 
@@ -483,7 +483,7 @@ En [src/app.ts](src/app.ts), `express.static` publica los archivos de la carpeta
 
 ### Un solo archivo, sin instalar nada
 
-[public/microcrm.html](public/microcrm.html) es **autocontenido**: el CSS, el JSX y los componentes están dentro del mismo archivo. No hay paso de compilación con npm: las bibliotecas se cargan desde un CDN con **versiones fijas**, para que la página no cambie sola si sale una versión nueva:
+[public/MiniCRM.html](public/MiniCRM.html) es **autocontenido**: el CSS, el JSX y los componentes están dentro del mismo archivo. No hay paso de compilación con npm: las bibliotecas se cargan desde un CDN con **versiones fijas**, para que la página no cambie sola si sale una versión nueva:
 
 | Biblioteca | Versión | Para qué |
 | --- | --- | --- |

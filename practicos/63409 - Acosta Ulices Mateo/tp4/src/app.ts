@@ -5,7 +5,7 @@ import { NoEncontrado, NoPermitido } from "./services/errores.js";
 
 export const app = express();
 
-// Archivos estáticos de public/ (por ejemplo /microcrm.html).
+// Archivos estáticos de public/ (por ejemplo /MiniCRM.html).
 // La ruta es relativa a este archivo, así funciona igual desde src/ y desde dist/.
 app.use(express.static(fileURLToPath(new URL("../public", import.meta.url))));
 
