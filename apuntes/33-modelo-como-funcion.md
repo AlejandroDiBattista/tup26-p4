@@ -80,7 +80,7 @@ node --env-file=.env prueba.js
 
 ### Qué vuelve
 
-La respuesta completa trae más que el texto:
+La respuesta completa trae más que el texto. Recortada, tiene esta forma:
 
 ```json
 {

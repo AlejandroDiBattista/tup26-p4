@@ -390,7 +390,7 @@ app.put('/contactos/:id', (req, res) => {
   if (indice === -1) {
     return res.status(404).json({ error: 'Contacto inexistente' });
   }
-  contactos[indice] = { id, ...req.body };
+  contactos[indice] = { ...req.body, id };
   res.json(contactos[indice]);
 });
 
@@ -423,7 +423,7 @@ La diferencia entre `PUT` y `PATCH` está en qué pasa con los campos que el cli
 
 `DELETE` responde 204, que significa que salió bien y no hay nada que devolver. Una respuesta 204 no lleva cuerpo, por eso usamos `end` y no `json`.
 
-En los 3 casos ponemos `id` al final del objeto. Así el valor de la ruta gana sobre cualquier `id` que venga en el cuerpo.
+En `PUT` y en `PATCH` ponemos `id` al final del objeto. Así el valor de la ruta gana sobre cualquier `id` que venga en el cuerpo.
 
 ## Middleware, la idea central de Express
 
@@ -556,7 +556,7 @@ app.get('/contactos/:id', async (req, res) => {
 });
 ```
 
-Esta es la diferencia más importante con Express 4. En la versión 4, un error dentro de una función `async` no llegaba al manejador de errores: el pedido quedaba colgado. Por eso los tutoriales viejos envuelven cada ruta en `try` y `catch` y llaman a `next(error)`.
+Esta es la diferencia más importante con Express 4. En la versión 4, un error dentro de una función `async` no llegaba al manejador de errores: quedaba como una promesa rechazada sin atender, que en Node 22 detiene el servidor. Por eso los tutoriales viejos envuelven cada ruta en `try` y `catch` y llaman a `next(error)`.
 
 ### JSON mal formado
 

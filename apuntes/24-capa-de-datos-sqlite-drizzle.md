@@ -705,7 +705,7 @@ Agregá los comandos al `package.json`:
 }
 ```
 
-`--env-file-if-exists=.env` hace que Node cargue el archivo `.env` al arrancar, si lo encuentra. Necesita Node 22 o posterior.
+`--env-file-if-exists=.env` hace que Node cargue el archivo `.env` al arrancar, si lo encuentra. Necesita Node 22.9 o posterior. Node 22 tiene además una falla, al menos en Linux (incluido WSL): junto con `--watch`, esa opción termina con un error `ENOENT` si `.env` no existe. Si `npm run dev` se cae así, alcanza con crear un `.env` vacío: sin variables, todo sigue apuntando a `file:agenda.db`.
 
 ### Generar y aplicar la primera migración
 
@@ -814,7 +814,7 @@ ALTER TABLE `contactos` ADD `notas` text;
 
 `drizzle-kit` no recrea la tabla: escribe solo la diferencia. Al aplicarla, los contactos que ya estaban quedan con `notas` en `NULL`.
 
-Para que la API acepte el campo nuevo, falta agregarlo a `validarContacto`. El repositorio no se toca: Drizzle ya conoce la columna.
+Para que la API acepte el campo nuevo, falta agregarlo a `validarContacto`. En el repositorio, `reemplazar` tiene que poner también `notas: null` junto a `telefono` y `email`, para que `PUT` siga borrando lo que el cliente no envía. El resto no se toca: Drizzle ya conoce la columna.
 
 ### Qué se guarda en el repositorio de código
 

@@ -394,7 +394,7 @@ Problema: si el usuario busca `gomez`, esperamos encontrar a "Gómez". Para el p
 ```js
 // src/agenda/texto.js
 export function quitarAcentos(texto) {
-  return texto.normalize("NFD").replace(/[̀-ͯ]/g, "");
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
 export function normalizar(texto) {
@@ -402,7 +402,7 @@ export function normalizar(texto) {
 }
 ```
 
-El truco está en `normalize("NFD")`. Unicode permite escribir "ó" de dos maneras: como un único carácter, o como una "o" seguida de un **acento combinable** (un carácter que se dibuja encima del anterior). La forma NFD *descompone*: separa cada letra de sus marcas. Después, la expresión regular `[̀-ͯ]` borra el rango donde viven esas marcas.
+El truco está en `normalize("NFD")`. Unicode permite escribir "ó" de dos maneras: como un único carácter, o como una "o" seguida de un **acento combinable** (un carácter que se dibuja encima del anterior). La forma NFD *descompone*: separa cada letra de sus marcas. Después, la expresión regular `[\u0300-\u036f]` borra el rango donde viven esas marcas.
 
 ```text
 "Gómez"  ──normalize("NFD")──►  G o ́ m e z  ──replace──►  "Gomez"  ──toLowerCase──►  "gomez"
@@ -605,7 +605,7 @@ export const useAgenda = create(set => ({
     const limpio  = limpiar(datos);
     const errores = validar(limpio);
     if (Object.keys(errores).length > 0) {
-        return { ok: false, errores
+      return { ok: false, errores };
     }
 
     const nuevo = { id: crearId(), ...limpio };
@@ -772,8 +772,7 @@ Si recargás la página, los datos se pierden: el store vive en memoria. Lo reso
 
 ---
 
-## Paso 3.
- La interfaz: componentes comunes y estructura
+## Paso 3. La interfaz: componentes comunes y estructura
 
 ### 3.1 Pensar en componentes
 
@@ -952,7 +951,7 @@ import "./comunes.css";
 export function Boton({ variante = "normal", icono, className = "", children, ...resto }) {
   return (
     <button type="button" className={`boton boton-${variante} ${className}`} {...resto}>
-      {icono && <span>{icono}</span>}
+      {icono && <span aria-hidden="true">{icono}</span>}
       {children}
     </button>
   );
@@ -1964,7 +1963,7 @@ export function FichaContacto({ contacto }) {
 
 ### 7.7 La `key` que reinicia el estado
 
-Supongamos que estamos editando a Lucía y, sin guardar, el formulario pasa a mostrar a Bruno. Es **el mismo componente** `FormularioContacto` en el mismo lugar del árbol; solo cambiaron sus props. React lo reutiliza y **conserva su estado**, y el `useState` de `useForm` ya tomó los valores de Lucía: veríamos los datos de Lucía con el título de Bruno.
+Supongamos que estamos editando a Lucía y, sin guardar, el formulario pasa a mostrar a Bruno. Es **el mismo componente** `FormularioContacto` en el mismo lugar del árbol; solo cambiaron sus props. React lo reutiliza y **conserva su estado**, y el `useState` de `useForm` ya tomó los valores de Lucía: veríamos los datos de Lucía en el formulario que edita a Bruno.
 
 La solución es darle una `key` distinta para cada contacto:
 

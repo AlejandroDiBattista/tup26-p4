@@ -327,7 +327,7 @@ Para que la base lo impida, agregamos un `check`, que es una restricción con un
 
 ### Índices y claves compuestas
 
-El segundo argumento de `sqliteTable` es una función que recibe las columnas de la tabla y devuelve un arreglo con índices y restricciones que abarcan la tabla entera.
+El tercer argumento de `sqliteTable` es una función que recibe las columnas de la tabla y devuelve un arreglo con índices y restricciones que abarcan la tabla entera.
 
 Un índice acelera las búsquedas por una columna, igual que el índice de un libro. Como vamos a buscar seguido "las tareas del cliente X", indexamos `cliente_id`.
 
@@ -682,7 +682,7 @@ La condición `completada = false` va dentro del join y no en un `where`. Si fue
 Para contar sin más, existe un atajo:
 
 ```js
-const cuantas = await db.$count(tareas, eq(tareas.completada, false)); // 3
+const cuantas = await db.$count(tareas, eq(tareas.completada, false)); // 4
 ```
 
 ### Ver el SQL generado

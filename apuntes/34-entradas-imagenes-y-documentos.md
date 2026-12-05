@@ -550,7 +550,7 @@ Cuando el modelo lee mal un texto, la frase suele quedar rara y se nota. Cuando 
 
 No se soluciona pidiéndole al modelo que tenga cuidado. Se soluciona con controles que escribe el código. Muchos documentos comerciales traen redundancia, datos que tienen que coincidir entre sí, y esa redundancia se puede comprobar.
 
-**Los renglones tienen que sumar el total.**
+**Los renglones tienen que sumar el neto.**
 
 ```js
 function totalCoincide(factura) {

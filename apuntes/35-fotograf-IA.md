@@ -318,7 +318,7 @@ Una alternativa es enviar el JPEG como archivo con `FormData`. En JSON, Base64 o
 
 ### La clave
 
-La función `clave()` busca primero un valor guardado en `localStorage`. Si no lo encuentra, lo solicita con `prompt` y lo guarda para usarlo en llamadas posteriores. Para borrarlo desde la consola:
+La función `clave()` busca primero un valor guardado en `localStorage`. Si no lo encuentra, lo solicita con `prompt` y, si la persona lo ingresa, lo guarda para usarlo en llamadas posteriores. Para borrarlo desde la consola:
 
 ```js
 localStorage.removeItem('openai_key')

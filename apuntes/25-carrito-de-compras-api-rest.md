@@ -475,6 +475,7 @@ curl -X POST http://localhost:3000/carritos/1/confirmacion
 {
   "id": 1,
   "estado": "confirmado",
+  "creado": "2026-10-04 21:31:58",
   "confirmado": "2026-10-04 21:32:10",
   "items": [
     { "productoId": 1, "cantidad": 2, "precioUnitario": 150000, "subtotal": 300000 }
@@ -502,13 +503,14 @@ PUT /carritos/1/items/1 → 200
 PUT /carritos/1/items/99 → 404
 PUT /carritos/1/items/1 → 400
 DELETE /carritos/1/items/3 → 200
+POST /carritos → 201
 POST /carritos/2/confirmacion → 409
-DELETE /carritos/1/items → 200
+DELETE /carritos/2/items → 200
 POST /carritos/1/confirmacion → 200
 PUT /carritos/1/items/1 → 409
 ```
 
-En orden, esos pedidos son: crear, agregar, un producto inexistente, una cantidad cero, quitar, confirmar un carrito vacío, vaciar, confirmar y modificar un carrito confirmado.
+En orden, esos pedidos son: crear, agregar, un producto inexistente, una cantidad cero, quitar, crear un segundo carrito, confirmarlo vacío, vaciarlo, confirmar el primero y modificar un carrito confirmado.
 
 ## Lo que queda afuera
 

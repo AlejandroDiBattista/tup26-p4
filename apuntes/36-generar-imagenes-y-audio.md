@@ -267,7 +267,7 @@ Son independientes. Un resultado puede ser impecable y tener una etiqueta cambia
 
 ### La llamada por la API
 
-La dirección es `/images/edits`. Como hay que mandar un archivo, el pedido deja de ser JSON y pasa a ser un formulario con adjunto, igual que con la transcripción de audio:
+La dirección es `/images/edits`. La app de fotos carnet le manda la imagen dentro de un JSON, como dirección de datos. Para mandarla como archivo, el pedido deja de ser JSON y pasa a ser un formulario con adjunto, igual que con la transcripción de audio:
 
 ```js
 // editar-fetch.js
@@ -366,7 +366,7 @@ Conservá el producto exactamente como está: forma, colores, etiqueta y proporc
 Reemplazá el fondo por blanco liso y agregá una sombra tenue debajo.
 ```
 
-Con personas, la primera línea se vuelve imprescindible. Un modelo de imágenes tiende a embellecer: alisa la piel, cambia la edad, acomoda el pelo. En la app de fotos carnet la instrucción empieza por ahí:
+Con personas, la primera línea se vuelve imprescindible. Un modelo de imágenes tiende a embellecer: alisa la piel, cambia la edad, acomoda el pelo. Una instrucción para una foto carnet empieza por ahí, como la de la app de fotos carnet:
 
 ```text
 Convertí esta foto en una foto carnet.
@@ -381,7 +381,7 @@ Fondo blanco liso y luz pareja, sin sombras.
 - **Recortarla a lo que importa.** Si el producto ocupa una esquina de la foto, el modelo tiene poco para leer.
 - **Que coincida la proporción.** Una referencia cuadrada con una salida cuadrada evita que el modelo tenga que inventar los costados.
 
-En la app de fotos carnet esto lo hace el `canvas`: recorta el cuadrado central y lo lleva a 1024 por 1024 antes de subirlo.
+En la app de fotos carnet esto lo hace el `canvas` con la captura de la cámara: recorta el cuadrado central y lo lleva a 1024 por 1024 antes de subirlo.
 
 ### Decisiones
 
@@ -542,7 +542,7 @@ await decir('Su pedido está listo para retirar.', 'aviso.mp3', {
 })
 ```
 
-Es la misma separación de siempre: el `input` son los datos y `instructions` es cómo tratarlos.
+Es la misma separación de siempre: el `input` son los datos e `instructions` es cómo tratarlos.
 
 Sobre las voces: tienen nombre en inglés, pero hablan en el idioma del texto. No todas suenan igual de naturales en castellano. Hay que escucharlas con frases reales antes de elegir una.
 

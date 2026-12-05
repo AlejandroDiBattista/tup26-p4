@@ -236,7 +236,7 @@ registro ──► cors ──► express.json() ──► router de /api ──
                                           respuesta
 ```
 
-El orden importa. `express.json()` es el middleware que lee el cuerpo y lo convierte en `req.body`. Si lo registrás después de las rutas, los controladores reciben `req.body` vacío.
+El orden importa. `express.json()` es el middleware que lee el cuerpo y lo convierte en `req.body`. Si lo registrás después de las rutas, los controladores reciben `req.body` igual a `undefined`.
 
 Un middleware con cuatro parámetros, `(error, req, res, next)`, es especial: es un manejador de errores. Express lo saltea mientras todo va bien. Cuando alguna función lanza un error o llama `next(error)`, Express salta directamente al primer manejador de errores que encuentre. Va al final de la cadena.
 
@@ -463,7 +463,7 @@ export class HttpError extends Error {
   }
 }
 
-export const noEncontrado = (recurso) => new HttpError(404, `${recurso} no encontrado`);
+export const noEncontrado = (recurso) => new HttpError(404, `${recurso} inexistente`);
 ```
 
 `HttpError` extiende `Error`, así que se lanza con `throw` como cualquier error. El manejador de errores la reconoce con `instanceof` y usa su `status` para la respuesta.

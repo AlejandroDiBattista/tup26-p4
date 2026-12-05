@@ -58,6 +58,9 @@ En esta app usamos el **modo declarativo**: describimos las rutas con componente
 Se definen en `src/main.jsx`:
 
 ```jsx
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import "./index.css";
 import { BrowserRouter, Route, Routes } from "react-router";
 import Lista from "./paginas/Lista.jsx";
 import Formulario from "./paginas/Formulario.jsx";
@@ -121,6 +124,9 @@ npm run api   # json-server --watch db.json --port 3001
 El front y la API corren en puertos distintos (Vite en 5173 y json-server en 3001). Para que el front no tenga que conocer ese detalle, **siempre pide a `/api/...`** y Vite redirige esas peticiones. Está en `vite.config.js`:
 
 ```js
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -136,7 +142,7 @@ export default defineConfig({
 
 El recorrido de una petición es:
 
-```
+```text
 navegador → GET /api/contactos/7 → Vite (5173) → quita "/api" → GET /contactos/7 → json-server (3001)
 ```
 
@@ -260,7 +266,7 @@ export function useForm(inicial, alEnviar) {
 
 La interfaz tiene dos pantallas dentro de un mismo marco:
 
-```
+```text
 main.jsx
 └── <BrowserRouter>
     └── <main className="tarjeta">         ← marco común
@@ -271,7 +277,7 @@ main.jsx
                                  └── <Campos />  (el formulario en sí)
 ```
 
-```
+```text
 src/
 ├── main.jsx              rutas
 ├── index.css             estilos
@@ -309,8 +315,16 @@ export default function Lista() {
         value={q}
         onChange={(e) => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })}
       />
-      {/* … tabla con una fila por contacto … */}
-      <td><Link to={`/editar/${c.id}`} className="boton">Editar</Link></td>
+      <table>
+        <tbody>
+          {visibles.map((c) => (
+            <tr key={c.id}>
+              <td><strong>{c.nombre} {c.apellido}</strong><br /><small>{c.telefono}</small></td>
+              <td><Link to={`/editar/${c.id}`} className="boton">Editar</Link></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </>
   );
 }
@@ -388,7 +402,7 @@ function Campos({ id, inicial }) {
 
 ### 6.3 El flujo completo
 
-```
+```text
 /              → clic en "Editar" (Link)            → /editar/7
 /editar/7      → Formulario lee id = "7" (useParams) → GET /api/contactos/7
                → el usuario cambia el teléfono y toca "Guardar"

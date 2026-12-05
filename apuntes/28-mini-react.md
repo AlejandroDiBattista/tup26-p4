@@ -47,7 +47,7 @@ Es el mismo mecanismo que usa Babel cuando se incluye en una página con `<scrip
 
 El navegador no entiende JSX. Antes de ejecutarlo, alguien tiene que traducirlo a JavaScript común. Este componente de la aplicación:
 
-```js
+```jsx
 function Dato({ etiqueta, valor }) {
   return <p class="dato"><span>{etiqueta}</span><span class="valor">{valor}</span></p>
 }
@@ -501,7 +501,7 @@ Con estas 4 funciones tenemos todo lo que necesita la aplicación.
 
 ## Dato muestra una etiqueta y un valor
 
-```js
+```jsx
 function Dato({ etiqueta, valor }) {
   return <p class="dato"><span>{etiqueta}</span><span class="valor">{valor}</span></p>
 }
@@ -511,7 +511,7 @@ Es el componente más simple posible: recibe props y devuelve JSX. No tiene esta
 
 ## Contador cuenta y avisa
 
-```js
+```jsx
 function Contador({ etiqueta, icono, alRegistrar }) {
   const [n, setN] = useState(0)
 
@@ -549,7 +549,7 @@ El flujo divide por los segundos. En el segundo cero devuelve 0 para no dividir 
 
 ## App guarda el estado de toda la aplicación
 
-```js
+```jsx
 function App() {
   const [total,    setTotal]    = useState(0)
   const [segundos, setSegundos] = useState(0)
@@ -594,7 +594,7 @@ Si la lista de dependencias fuera `[]`, el efecto correría una sola vez, con `s
 
 Con `[segundos]`, el efecto vuelve a correr cada vez que cambian los segundos. Primero ejecuta la limpieza, que detiene el intervalo anterior. Después crea uno nuevo, que ve el valor actualizado. En la práctica, cada intervalo dispara una sola vez antes de ser reemplazado.
 
-La limpieza también importa por otra razón: sin `clearInterval`, cada segundo se sumaría un intervalo nuevo sin detener los anteriores, y el reloj se aceleraría.
+La limpieza también importa por otra razón: sin `clearInterval`, los intervalos anteriores no se detendrían. Cada uno seguiría llamando a `setSegundos` con el valor que vio al crearse, y cada cambio crearía otro intervalo. El reloj no se adelantaría, porque cada segundo termina con el valor correcto, pero el trabajo se multiplicaría: a los diez segundos habría cientos de intervalos y más de cien dibujos por segundo.
 
 ## Los datos bajan, los avisos suben
 
@@ -695,7 +695,7 @@ En la aplicación, el total se guarda 2 veces: en cada contador y en `App`. Func
 
 La alternativa es levantar el estado: guardar las cantidades solo en `App` y que los contadores las reciban por props. El total deja de ser estado y pasa a ser un cálculo:
 
-```js
+```jsx
 function Contador({ etiqueta, icono, n, alRegistrar }) {
   return <button class="contador" onClick={alRegistrar}>
             <span><span class="contador-icono">{icono}</span><span class="contador-etiqueta">{etiqueta}</span></span><strong class="valor">{n}</strong>
